@@ -1,4 +1,5 @@
 import { dayNumber, todaySG } from './planner-model.mjs?v=20261016-days';
+import { nextLunarDate } from './planner-lunar.mjs?v=20261207-lunar';
 
 // Count whole calendar months from the earlier date, clamping to the month's
 // final day. The remainder is real days, never days divided by 365 or 30.
@@ -19,7 +20,9 @@ export function calendarDifference(from, to) {
 // Calendar dates, never elapsed 24-hour periods: consistent across timezones/DST.
 export function anniversarySummary(item, today = todaySG()) {
   let target = item.date;
-  if (item.mode === 'countdown' && item.yearly && target < today) {
+  if (item.yearly && item.lunar_month != null) {
+    target = nextLunarDate(item, today) || item.date;
+  } else if (item.mode === 'countdown' && item.yearly && target < today) {
     let year = Number(today.slice(0, 4));
     const inYear = (y) => {
       const monthDay = item.date.slice(5);

@@ -8,10 +8,10 @@
   <meta name="description" content="个人日程、纪念日、记账、习惯打卡、体重与血压、项目管理，登录后跨设备同步。">
   <title>日程 · Xidong</title>
   <link rel="icon" href="../assets/img/favicon1.ico">
-  <link rel="stylesheet" href="../css/planner.css?v=20261207-project-order-scroll">
+  <link rel="stylesheet" href="../css/planner.css?v=20261207-lunar">
   <script defer src="../js/vendor/planner/fullcalendar.min.js"></script>
   <script defer src="../js/vendor/planner/supabase.js"></script>
-  <script type="module" src="../js/planner.js?v=20261207-project-order-scroll"></script>
+  <script type="module" src="../js/planner.js?v=20261207-lunar"></script>
 </head>
 <body>
   <a class="skip" href="#main-content">跳到日历</a>
@@ -129,7 +129,15 @@
   <dialog id="anniversary-dialog" aria-labelledby="anniversary-dialog-title">
     <form id="anniversary-form"><div class="dialog-heading"><div><div class="eyebrow">A DAY TO REMEMBER</div><h2 id="anniversary-dialog-title">新建纪念日</h2></div><button type="button" class="icon-button" id="close-anniversary" aria-label="关闭纪念日编辑">×</button></div>
       <label for="anniversary-title">名称</label><input id="anniversary-title" maxlength="200" placeholder="生日、相识纪念日、旅行出发…" required>
-      <div class="form-grid"><div><label for="anniversary-mode">计算方式</label><select id="anniversary-mode"><option value="countdown">倒计时 · 还有多少天</option><option value="countup">正计时 · 已经多少天</option></select></div><div><label for="anniversary-date" id="anniversary-date-label">目标日期</label><input id="anniversary-date" type="date" min="1900-01-01" max="2100-12-31" required></div></div>
+      <div class="form-grid"><div><label for="anniversary-mode">计算方式</label><select id="anniversary-mode"><option value="countdown">倒计时 · 还有多少天</option><option value="countup">正计时 · 已经多少天</option></select></div><div><label for="anniversary-calendar">历法</label><select id="anniversary-calendar"><option value="solar">公历（阳历）</option><option value="lunar">农历（阴历）</option></select></div></div>
+      <div id="anniversary-date-wrap"><label for="anniversary-date" id="anniversary-date-label">目标日期</label><input id="anniversary-date" type="date" min="1900-01-01" max="2100-12-31" required></div>
+      <div id="anniversary-lunar-fields" hidden>
+        <div class="form-grid"><div><label for="anniversary-lunar-month">农历月份</label><select id="anniversary-lunar-month"></select></div><div><label for="anniversary-lunar-day">农历日</label><select id="anniversary-lunar-day"></select></div></div>
+        <div id="anniversary-lunar-year-wrap"><label for="anniversary-lunar-year">农历年份</label><input id="anniversary-lunar-year" type="number" inputmode="numeric" min="1900" max="2100" step="1" required></div>
+        <div class="inline-checks"><label><input id="anniversary-lunar-leap" type="checkbox"> 闰月</label></div>
+        <p id="anniversary-lunar-preview" class="field-help" role="status"></p>
+      </div>
+      <button id="anniversary-spring-festival" class="quiet" type="button">套用春节日期</button>
       <div class="inline-checks"><label id="anniversary-yearly-wrap"><input id="anniversary-yearly" type="checkbox"> 每年重复 ↻</label><label><input id="anniversary-pinned" type="checkbox"> 置顶 ☆</label></div>
       <p id="anniversary-date-help" class="field-help"></p>
       <div class="anniversary-email-setting"><label><input id="anniversary-email" type="checkbox" disabled> 提前 1 天早上 9 点邮件提醒</label><p id="anniversary-email-help" class="field-help"></p></div>

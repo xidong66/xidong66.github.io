@@ -1,4 +1,5 @@
-import { sortAnniversaries, calendarDifference } from './planner-days.mjs?v=20261028-anniversary-format';
+import { sortAnniversaries, calendarDifference } from './planner-days.mjs?v=20261207-lunar';
+import { lunarToSolar, nextLunarDate, lunarDateLabel, LUNAR_MONTH_NAMES, LUNAR_DAY_NAMES } from './planner-lunar.mjs?v=20261207-lunar';
 import { todaySG } from './planner-model.mjs?v=20261016-days';
 
 const $ = (id) => document.getElementById(id);
@@ -20,6 +21,13 @@ export function setupAnniversaries({ client, getUser, canEdit, mutate, checkedWr
   const calendarFormats = new Set();
   const dialog = $('anniversary-dialog');
   const table = () => client.from('planner_anniversaries');
+  for (const [id, labels] of [['anniversary-lunar-month', LUNAR_MONTH_NAMES], ['anniversary-lunar-day', LUNAR_DAY_NAMES]]) {
+    labels.forEach((label, index) => {
+      const option = node('option', '', label);
+      option.value = index + 1;
+      $(id).append(option);
+    });
+  }
 
   function render() {
     const active=document.activeElement;
@@ -34,7 +42,10 @@ export function setupAnniversaries({ client, getUser, canEdit, mutate, checkedWr
     $('anniversary-count').textContent = rows.length;
     if (!available) return;
     const today=todaySG();
-    const items = sortAnniversaries(rows,today).filter((item) => `${item.title} ${item.notes}`.toLocaleLowerCase().includes(search));
+    const items = sortAnniversaries(rows,today).filter((item) => {
+      const lunar = item.lunar_month == null ? '' : lunarDateLabel(item);
+      return `${item.title} ${item.notes} ${lunar}`.toLocaleLowerCase().includes(search);
+    });
     if (!items.length) {
       list.append(node('div', 'anniversary-empty', search ? '没有匹配的纪念日。' : '记下一个值得期待或回味的日子。生日、相识、旅行出发，都可以放在这里。'));
       return;
@@ -45,6 +56,7 @@ export function setupAnniversaries({ client, getUser, canEdit, mutate, checkedWr
       const copy = node('button', 'anniversary-copy'); copy.type='button';
       copy.setAttribute('aria-label',`编辑纪念日：${item.title}`); copy.title='编辑纪念日';
       copy.append(node('span', 'anniversary-name', `${item.pinned ? '☆ ' : ''}${item.title}`));
+      if (item.lunar_month != null) copy.append(node('span', 'anniversary-date', lunarDateLabel(item)));
       copy.append(node('span', 'anniversary-date', item.yearly
         ? `下次：${item.summary.target} · 每年 ↻` : `${item.mode === 'countup' ? '开始日' : '目标日'}：${item.date}`));
       if (index === 0 && item.notes) copy.append(node('span', 'anniversary-notes', item.notes));
@@ -78,19 +90,53 @@ export function setupAnniversaries({ client, getUser, canEdit, mutate, checkedWr
     }
     focusTarget?.focus({preventScroll:true});
   }
+  function lunarFields() {
+    const yearly = $('anniversary-mode').value === 'countdown' && $('anniversary-yearly').checked;
+    return {
+      yearly,
+      lunar_year: yearly ? null : Number($('anniversary-lunar-year').value),
+      lunar_month: Number($('anniversary-lunar-month').value),
+      lunar_day: Number($('anniversary-lunar-day').value),
+      lunar_leap: $('anniversary-lunar-leap').checked,
+    };
+  }
+  function lunarTarget(fields) {
+    const date = fields.yearly ? nextLunarDate(fields, todaySG()) : lunarToSolar(
+      fields.lunar_year, fields.lunar_month, fields.lunar_day, fields.lunar_leap,
+    );
+    return date && date <= '2100-12-31' ? date : null;
+  }
+  const lunarTargetError = '这个农历日期不存在或超出可选范围，请检查年份、月份及日期。';
   function formMode() {
     const countdown = $('anniversary-mode').value === 'countdown';
+    const lunar = $('anniversary-calendar').value === 'lunar';
+    const fields = lunarFields();
     $('anniversary-yearly-wrap').hidden = !countdown;
     $('anniversary-yearly').disabled = !countdown;
+    $('anniversary-date-wrap').hidden = lunar;
+    $('anniversary-date').disabled = lunar;
+    $('anniversary-lunar-fields').hidden = !lunar;
+    $('anniversary-lunar-year-wrap').hidden = fields.yearly;
+    $('anniversary-lunar-year').disabled = !lunar || fields.yearly;
+    for (const id of ['anniversary-lunar-month', 'anniversary-lunar-day', 'anniversary-lunar-leap']) $(id).disabled = !lunar;
     $('anniversary-date-label').textContent = countdown ? '目标日期' : '开始日期';
-    $('anniversary-date-help').textContent = countdown
+    $('anniversary-date-help').textContent = lunar
+      ? fields.yearly
+        ? '闰月日期在没有同名闰月的年份按普通月计算。小月没有三十时按廿九计算。'
+        : '按指定农历年份换算公历日期。'
+      : countdown
       ? '生日可选每年重复。2 月 29 日在非闰年按 2 月 28 日计算。'
       : '从开始日算起，当天为 0 天；未来的开始日会先显示倒计时。';
+    if (!lunar) return;
+    const date = lunarTarget(fields);
+    $('anniversary-lunar-preview').textContent = date
+      ? `${fields.yearly ? '下次公历日期' : '对应公历日期'}：${date}`
+      : lunarTargetError;
   }
   function mailHint() {
     $('anniversary-email').disabled = !mailSupported;
     $('anniversary-email-help').textContent = !mailSupported ? '邮件提醒暂不可用，请刷新或联系站主启用。'
-      : `${mailEnabled ? '' : '提醒服务待站主启用，设置可先保存。'}发至当前账号的登录邮箱。时间为 UTC+8；正计时纪念日按每年同月同日提醒。`;
+      : `${mailEnabled ? '' : '提醒服务待站主启用，设置可先保存。'}发至当前账号的登录邮箱。时间为 UTC+8。每年重复和正计时的提醒按所选历法计算。`;
   }
   function open(item = null) {
     if (!canEdit()) return;
@@ -101,6 +147,11 @@ export function setupAnniversaries({ client, getUser, canEdit, mutate, checkedWr
     $('anniversary-dialog-title').textContent = item ? '编辑纪念日' : '新建纪念日';
     $('anniversary-title').value = item?.title || '';
     $('anniversary-date').value = item?.date || todaySG();
+    $('anniversary-calendar').value = item?.lunar_month != null ? 'lunar' : 'solar';
+    $('anniversary-lunar-year').value = item?.lunar_year || todaySG().slice(0, 4);
+    $('anniversary-lunar-month').value = item?.lunar_month || 1;
+    $('anniversary-lunar-day').value = item?.lunar_day || 1;
+    $('anniversary-lunar-leap').checked = !!item?.lunar_leap;
     $('anniversary-mode').value = item?.mode || 'countdown';
     $('anniversary-yearly').checked = !!item?.yearly;
     $('anniversary-pinned').checked = !!item?.pinned;
@@ -120,6 +171,14 @@ export function setupAnniversaries({ client, getUser, canEdit, mutate, checkedWr
       yearly: $('anniversary-mode').value === 'countdown' && $('anniversary-yearly').checked,
       pinned: $('anniversary-pinned').checked, notes: $('anniversary-notes').value.trim(),
     };
+    if ($('anniversary-calendar').value === 'lunar') {
+      const fields = lunarFields();
+      const date = lunarTarget(fields);
+      if (!date) { $('anniversary-error').textContent = '请选择有效的农历日期。'; return; }
+      Object.assign(changes, fields, {date});
+    } else if (edit?.lunar_month != null) {
+      Object.assign(changes, {lunar_year: null, lunar_month: null, lunar_day: null, lunar_leap: false});
+    }
     // Omit the column on old databases, preserving all existing CRUD operations.
     if (mailSupported) changes.email_reminder = $('anniversary-email').checked;
     if (!changes.title) { $('anniversary-error').textContent = '请输入纪念日名称。'; return; }
@@ -133,7 +192,24 @@ export function setupAnniversaries({ client, getUser, canEdit, mutate, checkedWr
     await mutate(() => checkedWrite(table().delete().eq('id', edit.id).eq('updated_at', edit.updated_at)), '纪念日已删除',
       { dialog: true, dialogId: 'anniversary-dialog', errorTarget: 'anniversary-error' });
   });
-  $('anniversary-mode').addEventListener('change', formMode);
+  for (const id of ['anniversary-mode', 'anniversary-yearly', 'anniversary-lunar-month', 'anniversary-lunar-day', 'anniversary-lunar-leap']) $(id).addEventListener('change', formMode);
+  $('anniversary-lunar-year').addEventListener('input', formMode);
+  $('anniversary-calendar').addEventListener('change', () => {
+    if ($('anniversary-calendar').value === 'lunar' && edit?.lunar_month == null && $('anniversary-mode').value === 'countdown') {
+      $('anniversary-yearly').checked = true;
+    }
+    formMode();
+  });
+  $('anniversary-spring-festival').addEventListener('click', () => {
+    $('anniversary-title').value ||= '春节';
+    $('anniversary-calendar').value = 'lunar';
+    $('anniversary-mode').value = 'countdown';
+    $('anniversary-lunar-month').value = 1;
+    $('anniversary-lunar-day').value = 1;
+    $('anniversary-lunar-leap').checked = false;
+    $('anniversary-yearly').checked = true;
+    formMode();
+  });
   $('cancel-anniversary').addEventListener('click', close);
   $('close-anniversary').addEventListener('click', close);
   dialog.addEventListener('cancel', (event) => { if ($('save-anniversary').disabled) event.preventDefault(); });

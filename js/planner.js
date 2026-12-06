@@ -1,7 +1,7 @@
 import { plannerConfig } from './planner-config.js';
 import { loginErrorMessage, checkLoginConnection, authFetchWithTimeout } from './planner-auth.mjs?v=20261016-login-check';
 import { CATEGORIES, addDays, todaySG, weekday, expandTasks, calendarEvent, repeatLabel, buildTaskList } from './planner-model.mjs?v=20261018-pending-first';
-import { setupAnniversaries } from './planner-anniversaries.mjs?v=20261028-anniversary-format';
+import { setupAnniversaries } from './planner-anniversaries.mjs?v=20261207-lunar';
 import { setupLedger } from './planner-ledger.mjs?v=20261207-ledger-reconcile';
 import { setupHabits } from './planner-habits.mjs?v=20261016-habits';
 import { setupWeight } from './planner-weight.mjs?v=20261018-weight';
@@ -36,6 +36,7 @@ function syncStatus(message, error = false) {
   $('sync-status').dataset.state = error ? 'error' : 'ok';
 }
 function errorMessage(error) {
+  if (error?.code === '23514' && /anniversar.*lunar/.test(error.message || '')) return '请选择有效的农历日期。';
   if (error?.code === '23514' && /project/.test(error.message || '')) return '请核对项目名称、状态及各字段长度后重试。';
   if (error?.code === '23514' && /bp_|blood_pressure/.test(error.message || '')) return '请核对血压、心率和测量时间；高压应大于低压，时间不能晚于现在。';
   if (error?.code === '23514' && /weight/.test(error.message || '')) return '请检查体重和日期，测量日期不能晚于今天。';

@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { CATEGORIES, calendarEvent, occurrence } from '../js/planner-model.mjs';
 import { anniversarySummary, sortAnniversaries, calendarDifference } from '../js/planner-days.mjs';
+import { lunarToSolar } from '../js/planner-lunar.mjs';
 
 const item = (changes = {}) => ({ id: 'a', title: '纪念日', date: '2021-10-31', mode: 'countup', yearly: false, pinned: false, ...changes });
 
@@ -54,6 +55,24 @@ test('pinned records first, upcoming nearest first, input is not mutated', () =>
   const rows = [item(), item({ id: 'b', date: '2026-10-19', mode: 'countdown' }), item({ id: 'c', pinned: true }), item({ id: 'd', date: '2026-10-17', mode: 'countdown' })];
   assert.deepEqual(sortAnniversaries(rows, '2026-10-16').map((r) => r.id), ['c', 'd', 'b', 'a']);
   assert.equal(rows[0].summary, undefined);
+});
+
+test('lunar annual dates recur across Gregorian years, including Spring Festival', () => {
+  const spring = item({ date: '2026-02-17', mode: 'countdown', yearly: true, lunar_month: 1, lunar_day: 1, lunar_leap: false });
+  assert.equal(anniversarySummary(spring, '2026-12-07').target, '2027-02-06');
+  assert.equal(anniversarySummary(spring, '2027-02-06').days, 0);
+  assert.equal(anniversarySummary(spring, '2027-02-07').target, '2028-01-26');
+  const late = { ...spring, lunar_month: 12, lunar_day: 1 };
+  assert.equal(anniversarySummary(late, '2027-01-01').target, '2027-01-08');
+});
+
+test('lunar leap months and short months are strict for fixed dates and fall back for annual dates', () => {
+  assert.equal(lunarToSolar(2025, 6, 1, true), '2025-07-25');
+  assert.equal(lunarToSolar(2033, 11, 1, true), '2033-12-22');
+  assert.equal(lunarToSolar(2026, 6, 1, true), null);
+  assert.equal(lunarToSolar(2026, 6, 1, true, true), lunarToSolar(2026, 6, 1));
+  assert.equal(lunarToSolar(2027, 3, 30), null);
+  assert.equal(lunarToSolar(2027, 3, 30, false, true), lunarToSolar(2027, 3, 29));
 });
 test('every category has a color and is accepted in both database constraints', () => {
   const sql = readFileSync(new URL('../supabase/planner-days-upgrade.sql', import.meta.url), 'utf8');

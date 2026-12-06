@@ -423,3 +423,7 @@ textarea.project-inline-input{resize:vertical;min-height:85px}
   .anniversary-card.featured.calendar-format .anniversary-digits strong{font-size:38px}
   .calendar-duration{gap:7px;font-size:11px}
 }
+#anniversary-date-wrap,#anniversary-lunar-year-wrap{margin-top:12px}
+#anniversary-lunar-fields .inline-checks{margin-top:9px}
+#anniversary-lunar-preview{font-size:12px;font-weight:550}
+#anniversary-spring-festival{margin-top:9px;padding:5px 8px;background:var(--soft);font-size:12px}
