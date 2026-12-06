@@ -8,10 +8,10 @@
   <meta name="description" content="个人日程、纪念日、记账、习惯打卡、体重与血压、项目管理，登录后跨设备同步。">
   <title>日程 · Xidong</title>
   <link rel="icon" href="../assets/img/favicon1.ico">
-  <link rel="stylesheet" href="../css/planner.css?v=20261207-ledger-reconcile">
+  <link rel="stylesheet" href="../css/planner.css?v=20261207-project-order">
   <script defer src="../js/vendor/planner/fullcalendar.min.js"></script>
   <script defer src="../js/vendor/planner/supabase.js"></script>
-  <script type="module" src="../js/planner.js?v=20261207-ledger-reconcile"></script>
+  <script type="module" src="../js/planner.js?v=20261207-project-order"></script>
 </head>
 <body>
   <a class="skip" href="#main-content">跳到日历</a>
@@ -90,7 +90,7 @@
         <div class="projects-intro"><div><div class="eyebrow">FROM IDEAS TO OUTCOMES</div><h2>让每个项目，都有迹可循。</h2><p>点击任意字段直接编辑，离开单元格自动保存；点击“编辑”查看完整项目。</p></div><span id="project-count" class="count">0 个项目</span></div>
         <p id="projects-notice" class="workspace-error" role="status"></p>
         <div class="project-view-switch" role="group" aria-label="项目范围"><button type="button" class="project-view-button" data-project-view-filter="home" aria-pressed="true">首页 <span>0</span></button><button type="button" class="project-view-button" data-project-view-filter="all" aria-pressed="false">全部 <span>0</span></button></div>
-        <div class="projects-controls"><div id="project-filters" class="project-filters" role="group" aria-label="按项目状态筛选"></div><label class="project-sort-label">排序 <select id="project-sort"><option value="original">原始顺序</option><option value="status">进行中的优先</option><option value="updated">最近更新</option><option value="name">项目名称</option></select></label></div>
+        <div class="projects-controls"><div id="project-filters" class="project-filters" role="group" aria-label="按项目状态筛选"></div><div class="project-sort-tools"><label class="project-sort-label">排序 <select id="project-sort"><option value="original">手动顺序</option><option value="status">进行中的优先</option><option value="updated">最近更新</option><option value="name">项目名称</option></select></label><button id="project-reorder" class="quiet" type="button">调整顺序</button></div></div>
         <div id="project-table-wrap" class="project-table-wrap" tabindex="0" role="region" aria-label="项目表格，可横向滚动"><table class="project-table"><caption class="sr-only">项目名称、状态、合作者、产出、问题反思和有趣发现。点击单元格直接编辑，离开后自动保存。</caption><thead><tr><th scope="col">项目名称</th><th scope="col">状态</th><th scope="col">合作者</th><th scope="col">产出</th><th scope="col">问题反思</th><th scope="col">有趣发现</th><th scope="col"><span class="sr-only">编辑详情</span></th></tr></thead><tbody id="project-table-body"></tbody></table></div>
         <div id="project-cards" class="project-cards"></div><p id="projects-empty" class="projects-empty" hidden></p><button id="project-more" class="quiet weight-more" type="button" hidden>再显示 50 个项目</button>
       </div>
@@ -189,6 +189,16 @@
       <div class="form-grid bp-value-fields"><div><label for="bp-systolic">高压（mmHg）</label><input id="bp-systolic" inputmode="numeric" maxlength="3" placeholder="收缩压" required></div><div><label for="bp-diastolic">低压（mmHg）</label><input id="bp-diastolic" inputmode="numeric" maxlength="3" placeholder="舒张压" required></div><div><label for="bp-pulse">心率（可留空）</label><input id="bp-pulse" inputmode="numeric" maxlength="3" placeholder="次/分"></div></div>
       <p class="field-help">可补记过去的测量，一天可添加多次；每条记录单独保存。</p><label for="bp-notes">备注（可留空）</label><textarea id="bp-notes" rows="3" maxlength="1000" placeholder="例如：早晨测量、晚间测量"></textarea>
       <p id="bp-error" class="error" role="alert"></p><div class="dialog-actions"><button id="bp-delete" type="button" class="danger" hidden>删除记录</button><div><button id="bp-cancel" type="button" class="quiet">取消</button><button id="bp-save" type="submit" class="primary">保存血压</button></div></div>
+    </form>
+  </dialog>
+  <dialog id="project-order-dialog" aria-labelledby="project-order-title" aria-describedby="project-order-help">
+    <form id="project-order-form">
+      <div class="dialog-heading"><h2 id="project-order-title">手动排序</h2><button id="project-order-close" class="icon-button" type="button" aria-label="关闭手动排序">×</button></div>
+      <p id="project-order-help" class="field-help">拖动项目或点击上下箭头。此处包含全部项目，首页按相同顺序显示未归档项目。</p>
+      <ol id="project-order-list" aria-label="项目顺序"></ol>
+      <p id="project-order-status" class="sr-only" role="status"></p>
+      <p id="project-order-error" class="error" role="alert"></p>
+      <div class="dialog-actions"><div><button id="project-order-cancel" class="quiet" type="button">取消</button><button id="project-order-save" class="primary" type="submit">保存顺序</button></div></div>
     </form>
   </dialog>
   <dialog id="project-dialog" aria-labelledby="project-dialog-title">

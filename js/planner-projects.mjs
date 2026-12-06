@@ -4,6 +4,9 @@ const el = (tag, cls, text) => { const n=document.createElement(tag); n.classNam
 const FIELDS={ title:'项目名称', status:'状态', collaborators:'合作者', output:'产出', reflection:'问题反思', findings:'有趣发现' };
 export function setupProjects({ client, getUser, canEdit, mutate, checkedWrite, allRows, toast, clearSearch, errorMessage }) {
   let rows=[], available=false, notice='', actionError='', search='', status='all', view='home', sort='original', limit=50, busy=false, edit=null, conflict=false, inline=null;
+  let orderDraft = null, dragged = null;
+  const orderDialog = $('project-order-dialog');
+  const orderList = $('project-order-list');
   const options={ dialog:true, dialogId:'project-dialog', errorTarget:'project-error' };
   const guard=() => { if (!canEdit()) return false; if (!available) { toast('项目尚未加载，请刷新后重试。'); return false; } return true; };
   function badge(value) { const s=PROJECT_STATUSES[value] || PROJECT_STATUSES.waiting; return el('span',`project-status ${s.color}`,s.label); }
@@ -105,7 +108,7 @@ export function setupProjects({ client, getUser, canEdit, mutate, checkedWrite, 
     widget.addEventListener('focusout',(e)=>{
       // These controls flush explicitly in their click/change handler. Saving
       // on pointer-down blur would disable or replace them before the click.
-      if (e.relatedTarget?.closest('.project-cell,.project-details,.project-archive-control,.project-view-button,.project-filter,#project-sort,#project-more,#add-task,#sign-out,#refresh,#export')) return;
+      if (e.relatedTarget?.closest('.project-cell,.project-details,.project-archive-control,.project-view-button,.project-filter,#project-sort,#project-reorder,#project-more,#add-task,#sign-out,#refresh,#export')) return;
       queueMicrotask(()=>{if (inline===d && !widget.contains(document.activeElement) && !d.saving) saveInline();});
     });
     if (field==='status') input.addEventListener('change',()=>saveInline());
@@ -120,6 +123,7 @@ export function setupProjects({ client, getUser, canEdit, mutate, checkedWrite, 
       b.addEventListener('click',async()=>{if (!(await saveInline())) return;status=value;limit=50;render();}); filters.append(b);
     }
     $('project-sort').value=sort; $('project-sort').disabled=busy;
+    $('project-reorder').disabled = busy || !available || rows.length < 2;
     const selected=selectProjects(rows,{search,status,sort,view}), shown=selected.slice(0,limit);
     $('project-count').textContent=`${selected.length} 个项目${selected.length>limit ? ` · 已显示 ${shown.length} 个` : ''}`;
     // Background polling and focus refresh keep the active editor mounted.
@@ -169,13 +173,141 @@ export function setupProjects({ client, getUser, canEdit, mutate, checkedWrite, 
   const close=()=>{if(!busy)$('project-dialog').close();};
   $('project-close').addEventListener('click',close);$('project-cancel').addEventListener('click',close);$('project-dialog').addEventListener('cancel',(e)=>{if(busy)e.preventDefault();});
   $('project-sort').addEventListener('change',async()=>{const value=$('project-sort').value;if (!(await saveInline())) return;sort=value;limit=50;render();});$('project-more').addEventListener('click',async()=>{if (!(await saveInline())) return;limit+=50;render();});
+  function updateOrderControls() {
+    if (!orderDraft) return;
+    for (const id of ['project-order-close', 'project-order-cancel']) $(id).disabled = busy;
+    $('project-order-save').disabled = busy || orderDraft.conflict ||
+      orderDraft.items.every((row, index) => row.id === orderDraft.expected[index]);
+    for (const button of orderList.querySelectorAll('button')) {
+      button.disabled = busy || orderDraft.conflict || button.dataset.edge === 'true';
+    }
+  }
+  function renderOrder(focusId, direction) {
+    orderList.replaceChildren();
+    orderDraft.items.forEach((row, index, items) => {
+      const item = el('li', 'project-order-item');
+      item.dataset.orderId = row.id;
+      const handle = el('span', 'project-order-handle', '⠿');
+      handle.draggable = true;
+      handle.setAttribute('aria-hidden', 'true');
+      handle.title = '拖动排序';
+      const name = el('span', 'project-order-name', row.title);
+      if (row.is_archived) name.append(el('span', 'project-archive-label', '已归档'));
+      item.append(handle, name);
+      for (const [step, symbol, label] of [[-1, '↑', '上移'], [1, '↓', '下移']]) {
+        const move = el('button', 'quiet project-order-move', symbol);
+        move.type = 'button';
+        move.dataset.step = step;
+        move.dataset.edge = String(index + step < 0 || index + step >= items.length);
+        move.setAttribute('aria-label', `${label}：${row.title}`);
+        move.addEventListener('click', () => moveProject(index, index + step, step));
+        item.append(move);
+      }
+      orderList.append(item);
+    });
+    updateOrderControls();
+    if (focusId) {
+      const item = [...orderList.children].find((child) => child.dataset.orderId === focusId);
+      const button = item?.querySelector(`[data-step="${direction}"]:enabled`) || item?.querySelector('button:enabled');
+      button?.focus({preventScroll: true});
+      item?.scrollIntoView({block: 'nearest'});
+    }
+  }
+  function moveProject(from, to, direction) {
+    if (busy || !orderDraft || orderDraft.conflict || from < 0 || to < 0 || to >= orderDraft.items.length || from === to) return;
+    const [row] = orderDraft.items.splice(from, 1);
+    orderDraft.items.splice(to, 0, row);
+    renderOrder(row.id, direction);
+    $('project-order-status').textContent = `${row.title}已移到第 ${to + 1} 位。`;
+  }
+  function clearDrop() {
+    orderList.querySelectorAll('.drop-before,.drop-after').forEach((item) => item.classList.remove('drop-before', 'drop-after'));
+  }
+  orderList.addEventListener('dragstart', (event) => {
+    const item = event.target.closest('.project-order-handle')?.closest('.project-order-item');
+    if (!item || busy || !orderDraft || orderDraft.conflict) { event.preventDefault(); return; }
+    dragged = item.dataset.orderId;
+    item.classList.add('is-dragging');
+    event.dataTransfer.setData('text/plain', dragged);
+    event.dataTransfer.effectAllowed = 'move';
+  });
+  const dropAfter = (event, item) => {
+    const bounds = item.getBoundingClientRect();
+    return event.clientY > bounds.top + bounds.height / 2;
+  };
+  orderList.addEventListener('dragover', (event) => {
+    if (!dragged || busy || orderDraft?.conflict) return;
+    const item = event.target.closest('.project-order-item');
+    if (!item) return;
+    event.preventDefault();
+    event.dataTransfer.dropEffect = 'move';
+    clearDrop();
+    if (item.dataset.orderId !== dragged) item.classList.add(dropAfter(event, item) ? 'drop-after' : 'drop-before');
+  });
+  orderList.addEventListener('drop', (event) => {
+    const item = event.target.closest('.project-order-item');
+    if (!dragged || !item || !orderDraft || busy || orderDraft.conflict) return;
+    event.preventDefault();
+    const from = orderDraft.items.findIndex((row) => row.id === dragged);
+    const target = orderDraft.items.findIndex((row) => row.id === item.dataset.orderId);
+    dragged = null;
+    clearDrop();
+    orderList.querySelector('.is-dragging')?.classList.remove('is-dragging');
+    if (from < 0 || target < 0 || from === target) return;
+    const to = target + Number(dropAfter(event, item)) - Number(from < target);
+    moveProject(from, to, to < from ? -1 : 1);
+  });
+  orderList.addEventListener('dragend', () => {
+    dragged = null;
+    clearDrop();
+    orderList.querySelector('.is-dragging')?.classList.remove('is-dragging');
+  });
+  $('project-reorder').addEventListener('click', async () => {
+    if (!(await saveInline()) || !guard() || rows.length < 2 || orderDialog.open) return;
+    const items = selectProjects(rows, {view: 'all'}).map(({id, title, is_archived}) => ({id, title, is_archived}));
+    orderDraft = {items, expected: items.map((row) => row.id), conflict: false};
+    $('project-order-error').textContent = '';
+    $('project-order-status').textContent = '';
+    renderOrder();
+    orderDialog.showModal();
+  });
+  $('project-order-form').addEventListener('submit', async (event) => {
+    event.preventDefault();
+    if (!orderDraft || $('project-order-save').disabled || !guard()) return;
+    const draft = orderDraft;
+    const order = draft.items.map((row) => row.id);
+    await mutate(async () => {
+      const { error } = await client.rpc('planner_projects_reorder', {p_expected: draft.expected, p_order: order});
+      if (error?.message === 'project_order_changed') {
+        draft.conflict = true;
+        throw new Error('conflict');
+      }
+      if (error) throw error;
+      if (orderDraft !== draft) return;
+      // Show the confirmed order even if the follow-up refresh fails.
+      const positions = new Map(order.map((id, index) => [id, index + 1]));
+      rows = rows.map((row) => positions.has(row.id) ? {...row, sort_order: positions.get(row.id)} : row);
+      sort = 'original';
+    }, '项目顺序已保存', {dialog: true, dialogId: 'project-order-dialog', errorTarget: 'project-order-error'});
+    if (orderDraft === draft && draft.conflict) {
+      $('project-order-error').textContent = '项目列表在另一台设备上有变化。请关闭窗口，重新打开后再排序。';
+    }
+  });
+  for (const id of ['project-order-close', 'project-order-cancel']) $(id).addEventListener('click', () => { if (!busy) orderDialog.close(); });
+  orderDialog.addEventListener('cancel', (event) => { if (busy) event.preventDefault(); });
+  orderDialog.addEventListener('close', () => {
+    if (orderDialog.open) return;
+    orderDraft = dragged = null;
+    orderList.replaceChildren();
+    if (!$('projects-panel').hidden) $('project-reorder').focus({preventScroll: true});
+  });
   document.querySelectorAll('[data-project-view-filter]').forEach((b)=>b.addEventListener('click',async()=>{if (!(await saveInline()))return;view=b.dataset.projectViewFilter;status='all';limit=50;render();}));
   for(const [value,s] of Object.entries(PROJECT_STATUSES)){const option=el('option','',s.label);option.value=value;$('project-status').append(option);}
   return {
     open,flush:saveInline,search(value){if(search!==value)limit=50;search=value;render();},
     fetch(userId){return allRows('planner_projects',userId);},backup(userId){return allRows('planner_projects',userId);},
     apply(result){if(result.status==='fulfilled'){rows=result.value;available=true;notice='';}else{const missing=['PGRST205','42P01','42501'].includes(result.reason?.code);notice=missing ? '项目管理尚未启用，请联系站主完成配置。' : '项目同步失败，保留上次加载的项目，请刷新重试。';if(missing){rows=[];available=false;}}render();},
-    reset(){inline=null;rows=[];available=false;notice='';actionError='';search='';status='all';view='home';sort='original';limit=50;edit=null;conflict=false;$('project-dialog').close();$('project-form').reset();$('project-error').textContent='';render();},
-    busy(value){busy=value;for(const id of ['project-save','project-delete','project-close','project-cancel'])$(id).disabled=value;render();},
+    reset(){inline=null;rows=[];available=false;notice='';actionError='';search='';status='all';view='home';sort='original';limit=50;edit=null;conflict=false;$('project-dialog').close();$('project-form').reset();$('project-error').textContent='';orderDialog.close();orderDraft=dragged=null;orderList.replaceChildren();render();},
+    busy(value){busy=value;for(const id of ['project-save','project-delete','project-close','project-cancel'])$(id).disabled=value;updateOrderControls();render();},
   };
 }
