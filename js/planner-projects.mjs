@@ -7,6 +7,7 @@ export function setupProjects({ client, getUser, canEdit, mutate, checkedWrite, 
   let orderDraft = null, dragged = null;
   const orderDialog = $('project-order-dialog');
   const orderList = $('project-order-list');
+  let pointer = null, scrollFrame = 0, lastScrollTime = 0, dropItem = null;
   const options={ dialog:true, dialogId:'project-dialog', errorTarget:'project-error' };
   const guard=() => { if (!canEdit()) return false; if (!available) { toast('项目尚未加载，请刷新后重试。'); return false; } return true; };
   function badge(value) { const s=PROJECT_STATUSES[value] || PROJECT_STATUSES.waiting; return el('span',`project-status ${s.color}`,s.label); }
@@ -188,7 +189,6 @@ export function setupProjects({ client, getUser, canEdit, mutate, checkedWrite, 
       const item = el('li', 'project-order-item');
       item.dataset.orderId = row.id;
       const handle = el('span', 'project-order-handle', '⠿');
-      handle.draggable = true;
       handle.setAttribute('aria-hidden', 'true');
       handle.title = '拖动排序';
       const name = el('span', 'project-order-name', row.title);
@@ -221,47 +221,110 @@ export function setupProjects({ client, getUser, canEdit, mutate, checkedWrite, 
     $('project-order-status').textContent = `${row.title}已移到第 ${to + 1} 位。`;
   }
   function clearDrop() {
-    orderList.querySelectorAll('.drop-before,.drop-after').forEach((item) => item.classList.remove('drop-before', 'drop-after'));
+    dropItem?.classList.remove('drop-before', 'drop-after');
+    dropItem = null;
   }
-  orderList.addEventListener('dragstart', (event) => {
-    const item = event.target.closest('.project-order-handle')?.closest('.project-order-item');
-    if (!item || busy || !orderDraft || orderDraft.conflict) { event.preventDefault(); return; }
-    dragged = item.dataset.orderId;
-    item.classList.add('is-dragging');
-    event.dataTransfer.setData('text/plain', dragged);
-    event.dataTransfer.effectAllowed = 'move';
-  });
-  const dropAfter = (event, item) => {
-    const bounds = item.getBoundingClientRect();
-    return event.clientY > bounds.top + bounds.height / 2;
-  };
-  orderList.addEventListener('dragover', (event) => {
-    if (!dragged || busy || orderDraft?.conflict) return;
-    const item = event.target.closest('.project-order-item');
-    if (!item) return;
-    event.preventDefault();
-    event.dataTransfer.dropEffect = 'move';
+  function stopDragScroll() {
+    cancelAnimationFrame(scrollFrame);
+    scrollFrame = 0;
+    lastScrollTime = 0;
     clearDrop();
-    if (item.dataset.orderId !== dragged) item.classList.add(dropAfter(event, item) ? 'drop-after' : 'drop-before');
-  });
-  orderList.addEventListener('drop', (event) => {
-    const item = event.target.closest('.project-order-item');
-    if (!dragged || !item || !orderDraft || busy || orderDraft.conflict) return;
-    event.preventDefault();
-    const from = orderDraft.items.findIndex((row) => row.id === dragged);
-    const target = orderDraft.items.findIndex((row) => row.id === item.dataset.orderId);
+  }
+  function endOrderDrag() {
+    const previous = pointer;
+    pointer = null;
+    stopDragScroll();
     dragged = null;
-    clearDrop();
+    orderList.classList.remove('is-reordering');
     orderList.querySelector('.is-dragging')?.classList.remove('is-dragging');
+    if (previous && orderList.hasPointerCapture(previous.id)) orderList.releasePointerCapture(previous.id);
+  }
+  function orderTarget(y) {
+    // Include the gaps between projects and the padding at both ends.
+    const rows = orderList.children;
+    let first = 0, last = rows.length - 1;
+    while (first < last) {
+      const middle = Math.floor((first + last) / 2);
+      if (y < rows[middle].getBoundingClientRect().bottom) last = middle;
+      else first = middle + 1;
+    }
+    const item = rows[first];
+    if (!item) return null;
+    const bounds = item.getBoundingClientRect();
+    return {item, after: y > bounds.top + bounds.height / 2};
+  }
+  function highlightDrop() {
+    const target = orderTarget(pointer.y);
+    clearDrop();
+    if (!target || target.item.dataset.orderId === dragged) return;
+    dropItem = target.item;
+    dropItem.classList.add(target.after ? 'drop-after' : 'drop-before');
+  }
+  function edgeScrollSpeed() {
+    const bounds = orderList.getBoundingClientRect();
+    const edgeSize = Math.min(56, bounds.height / 4);
+    if (!edgeSize) return 0;
+    const fromTop = pointer.y - bounds.top;
+    const fromBottom = bounds.bottom - pointer.y;
+    if (fromTop >= 0 && fromTop < edgeSize && orderList.scrollTop > 0) {
+      return -(1 - fromTop / edgeSize);
+    }
+    if (fromBottom >= 0 && fromBottom < edgeSize && orderList.scrollTop + orderList.clientHeight < orderList.scrollHeight - 1) {
+      return 1 - fromBottom / edgeSize;
+    }
+    return 0;
+  }
+  function scrollOrderFrame(time) {
+    scrollFrame = 0;
+    if (!pointer || !dragged || !orderDialog.open || busy || orderDraft?.conflict) { endOrderDrag(); return; }
+    const speed = edgeScrollSpeed();
+    if (!speed) { lastScrollTime = 0; return; }
+    const elapsed = lastScrollTime ? Math.min(time - lastScrollTime, 32) : 16;
+    lastScrollTime = time;
+    const distance = Math.max(1, Math.round(Math.abs(speed) * elapsed * 1.15));
+    orderList.scrollTop += Math.sign(speed) * distance;
+    highlightDrop();
+    scrollFrame = requestAnimationFrame(scrollOrderFrame);
+  }
+  function withinOrderList(event) {
+    const bounds = orderList.getBoundingClientRect();
+    return event.clientX >= bounds.left && event.clientX < bounds.right &&
+      event.clientY >= bounds.top && event.clientY < bounds.bottom;
+  }
+  orderList.addEventListener('pointerdown', (event) => {
+    const item = event.target.closest('.project-order-handle')?.closest('.project-order-item');
+    if (!item || pointer || event.button !== 0 || busy || !orderDraft || orderDraft.conflict) return;
+    event.preventDefault();
+    pointer = {id: event.pointerId, item, x: event.clientX, y: event.clientY};
+    orderList.setPointerCapture(event.pointerId);
+  });
+  orderList.addEventListener('pointermove', (event) => {
+    if (event.pointerId !== pointer?.id) return;
+    if (!dragged) {
+      if (Math.hypot(event.clientX - pointer.x, event.clientY - pointer.y) < 5) return;
+      dragged = pointer.item.dataset.orderId;
+      pointer.item.classList.add('is-dragging');
+      orderList.classList.add('is-reordering');
+    }
+    pointer.y = event.clientY;
+    if (!withinOrderList(event)) { stopDragScroll(); return; }
+    highlightDrop();
+    if (!scrollFrame && edgeScrollSpeed()) scrollFrame = requestAnimationFrame(scrollOrderFrame);
+  });
+  orderList.addEventListener('pointerup', (event) => {
+    if (event.pointerId !== pointer?.id) return;
+    if (!dragged || !orderDraft || busy || orderDraft.conflict || !withinOrderList(event)) { endOrderDrag(); return; }
+    const from = orderDraft.items.findIndex((row) => row.id === dragged);
+    const destination = orderTarget(event.clientY);
+    const target = orderDraft.items.findIndex((row) => row.id === destination?.item.dataset.orderId);
+    endOrderDrag();
     if (from < 0 || target < 0 || from === target) return;
-    const to = target + Number(dropAfter(event, item)) - Number(from < target);
+    const to = target + Number(destination.after) - Number(from < target);
     moveProject(from, to, to < from ? -1 : 1);
   });
-  orderList.addEventListener('dragend', () => {
-    dragged = null;
-    clearDrop();
-    orderList.querySelector('.is-dragging')?.classList.remove('is-dragging');
-  });
+  for (const type of ['pointercancel', 'lostpointercapture']) {
+    orderList.addEventListener(type, (event) => { if (event.pointerId === pointer?.id) endOrderDrag(); });
+  }
   $('project-reorder').addEventListener('click', async () => {
     if (!(await saveInline()) || !guard() || rows.length < 2 || orderDialog.open) return;
     const items = selectProjects(rows, {view: 'all'}).map(({id, title, is_archived}) => ({id, title, is_archived}));
@@ -294,10 +357,14 @@ export function setupProjects({ client, getUser, canEdit, mutate, checkedWrite, 
     }
   });
   for (const id of ['project-order-close', 'project-order-cancel']) $(id).addEventListener('click', () => { if (!busy) orderDialog.close(); });
-  orderDialog.addEventListener('cancel', (event) => { if (busy) event.preventDefault(); });
+  orderDialog.addEventListener('cancel', (event) => {
+    if (busy || pointer) event.preventDefault();
+    if (pointer) endOrderDrag();
+  });
   orderDialog.addEventListener('close', () => {
     if (orderDialog.open) return;
-    orderDraft = dragged = null;
+    endOrderDrag();
+    orderDraft = null;
     orderList.replaceChildren();
     if (!$('projects-panel').hidden) $('project-reorder').focus({preventScroll: true});
   });
@@ -307,7 +374,7 @@ export function setupProjects({ client, getUser, canEdit, mutate, checkedWrite, 
     open,flush:saveInline,search(value){if(search!==value)limit=50;search=value;render();},
     fetch(userId){return allRows('planner_projects',userId);},backup(userId){return allRows('planner_projects',userId);},
     apply(result){if(result.status==='fulfilled'){rows=result.value;available=true;notice='';}else{const missing=['PGRST205','42P01','42501'].includes(result.reason?.code);notice=missing ? '项目管理尚未启用，请联系站主完成配置。' : '项目同步失败，保留上次加载的项目，请刷新重试。';if(missing){rows=[];available=false;}}render();},
-    reset(){inline=null;rows=[];available=false;notice='';actionError='';search='';status='all';view='home';sort='original';limit=50;edit=null;conflict=false;$('project-dialog').close();$('project-form').reset();$('project-error').textContent='';orderDialog.close();orderDraft=dragged=null;orderList.replaceChildren();render();},
+    reset(){inline=null;rows=[];available=false;notice='';actionError='';search='';status='all';view='home';sort='original';limit=50;edit=null;conflict=false;$('project-dialog').close();$('project-form').reset();$('project-error').textContent='';endOrderDrag();orderDialog.close();orderDraft=null;orderList.replaceChildren();render();},
     busy(value){busy=value;for(const id of ['project-save','project-delete','project-close','project-cancel'])$(id).disabled=value;updateOrderControls();render();},
   };
 }

@@ -362,7 +362,8 @@ textarea.project-inline-input{resize:vertical;min-height:85px}
 .project-order-item.drop-after{box-shadow:inset 0 -2px var(--green)}
 .project-order-name{display:grid;justify-items:start;gap:2px;flex:1;min-width:0;overflow-wrap:anywhere;font-size:13px}
 .project-order-name .project-archive-label{margin:0}
-.project-order-handle{padding:6px;cursor:grab;user-select:none;color:var(--muted)}
+.project-order-handle{padding:6px;cursor:grab;touch-action:none;user-select:none;color:var(--muted)}
+#project-order-list.is-reordering,#project-order-list.is-reordering *{cursor:grabbing;user-select:none}
 .project-order-move{min-width:38px;min-height:38px;padding:4px;background:white;border:1px solid var(--line)}
 .project-order-move:disabled{cursor:default}
 @media(pointer:coarse){.project-order-handle{display:none}.project-order-move{min-width:44px;min-height:44px}}
