@@ -8,10 +8,10 @@
   <meta name="description" content="个人日程、纪念日、记账、习惯打卡、体重与血压、项目管理，登录后跨设备同步。">
   <title>日程 · Xidong</title>
   <link rel="icon" href="../assets/img/favicon1.ico">
-  <link rel="stylesheet" href="../css/planner.css?v=20261028-anniversary-format">
+  <link rel="stylesheet" href="../css/planner.css?v=20261207-ledger-reconcile">
   <script defer src="../js/vendor/planner/fullcalendar.min.js"></script>
   <script defer src="../js/vendor/planner/supabase.js"></script>
-  <script type="module" src="../js/planner.js?v=20261028-anniversary-format"></script>
+  <script type="module" src="../js/planner.js?v=20261207-ledger-reconcile"></script>
 </head>
 <body>
   <a class="skip" href="#main-content">跳到日历</a>
@@ -152,6 +152,16 @@
         <label for="ledger-record-title">用途（可稍后补充）</label><input id="ledger-record-title" maxlength="200" placeholder="午餐、房租、工资、会员订阅…">
         <div id="ledger-rule-fields" hidden><div class="form-grid"><div><label for="ledger-rule-day">每月几号记账</label><input id="ledger-rule-day" type="number" min="1" max="31" step="1"></div><div><label for="ledger-rule-start">起始月份</label><input id="ledger-rule-start" type="month" min="2000-01" max="2100-12"></div></div><label for="ledger-rule-end">结束月份（可留空）</label><input id="ledger-rule-end" type="month" min="2000-01" max="2100-12"><div class="inline-checks"><label><input id="ledger-rule-enabled" type="checkbox" checked> 启用每月自动记账</label></div><p class="field-help">从起始月份补记已到期流水，建议从本月开始。31 日遇小月按月末处理；已生成月份不会重复入账。</p></div>
         <p id="ledger-record-help" class="field-help"></p><label for="ledger-record-notes">备注</label><textarea id="ledger-record-notes" rows="2" maxlength="5000" placeholder="可留空"></textarea>
+      </div>
+      <div id="ledger-reconcile-fields" hidden>
+        <p id="ledger-reconcile-context" class="field-help"></p>
+        <div class="ledger-reconcile-balance"><span>账面余额</span><strong id="ledger-reconcile-current"></strong></div>
+        <label for="ledger-reconcile-target">实际余额</label>
+        <input id="ledger-reconcile-target" class="ledger-amount-input" inputmode="decimal" placeholder="0.00" maxlength="16" autocomplete="off" aria-describedby="ledger-reconcile-preview">
+        <p id="ledger-reconcile-preview" class="ledger-reconcile-preview" role="status"></p>
+        <p class="field-help">差额会在今天补记一笔，计入本月收支。若有属于此账户的待分配流水，请先分配，再校准余额。</p>
+        <label for="ledger-reconcile-notes">备注（可填漏记的时间段）</label>
+        <textarea id="ledger-reconcile-notes" rows="2" maxlength="5000" placeholder="例如：11 月至今的净支出"></textarea>
       </div>
       <p id="ledger-error" class="error" role="alert"></p><div class="dialog-actions"><button id="ledger-delete" type="button" class="danger" hidden>删除</button><div><button id="ledger-cancel" type="button" class="quiet">取消</button><button id="ledger-save" type="submit" class="primary">保存这笔</button></div></div>
     </form>

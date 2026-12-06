@@ -263,6 +263,10 @@
 .ledger-accounts{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px}
 .ledger-account-card{background:#edf1e7;border:1px solid #dfe6d7;border-radius:9px;padding:17px 20px;text-align:left;display:flex;flex-direction:column;gap:7px;min-width:0}
 .ledger-account-card:hover{border-color:#a8b99b;background:#e8eedf}
+.ledger-account-details{display:flex;flex-direction:column;gap:7px;text-align:left;min-width:0;padding:0}
+.ledger-reconcile{align-self:flex-start;margin-top:4px;padding:5px 9px;background:white;font-size:12px}
+.ledger-reconcile-balance{display:flex;justify-content:space-between;align-items:baseline;flex-wrap:wrap;gap:4px 12px;margin:12px 0;padding:12px;border-radius:8px;background:var(--soft);font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.ledger-reconcile-preview{margin:8px 0;font-size:13px;font-weight:550;overflow-wrap:anywhere}
 .ledger-account-name{font-size:13px;font-weight:600;overflow-wrap:anywhere}
 .ledger-account-currency{font-size:10px;color:var(--muted)}
 .ledger-account-balance{font-size:23px;font-weight:550;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}

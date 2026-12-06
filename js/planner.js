@@ -2,7 +2,7 @@ import { plannerConfig } from './planner-config.js';
 import { loginErrorMessage, checkLoginConnection, authFetchWithTimeout } from './planner-auth.mjs?v=20261016-login-check';
 import { CATEGORIES, addDays, todaySG, weekday, expandTasks, calendarEvent, repeatLabel, buildTaskList } from './planner-model.mjs?v=20261018-pending-first';
 import { setupAnniversaries } from './planner-anniversaries.mjs?v=20261028-anniversary-format';
-import { setupLedger } from './planner-ledger.mjs?v=20261016-ledger';
+import { setupLedger } from './planner-ledger.mjs?v=20261207-ledger-reconcile';
 import { setupHabits } from './planner-habits.mjs?v=20261016-habits';
 import { setupWeight } from './planner-weight.mjs?v=20261018-weight';
 import { setupProjects } from './planner-projects.mjs?v=20261026-project-archive';
@@ -43,6 +43,7 @@ function errorMessage(error) {
   if (error?.message === 'habit_start_after_checkins') return '开始日期不能晚于已有的打卡记录，请保持原日期或提前。';
   if (error?.code === '23514' && /habit/.test(error.message || '')) return '请检查日期，打卡应在习惯开始日至今天之间。';
   if (error?.code === '23503' && /ledger/.test(error.message || '')) return '账户已有流水或固定收支，不能删除或更换币种；请检查所选账户的币种。';
+  if (error?.message === 'ledger_reconcile_amount') return '请检查实际余额、差额和备注长度。';
   if (error?.code === '23514' && /ledger/.test(error.message || '')) return '请检查金额、日期和固定收支的起止月份，记账日期不能晚于今天。';
   if (error?.code === 'PGRST205' || error?.code === '42501' || error?.code === '42P01') return '日历尚未初始化，请联系站主完成配置。';
   if (error?.message === 'conflict' || error?.code === '23505') return '这条记录已在另一台设备修改，请关闭弹窗并重新打开。';
