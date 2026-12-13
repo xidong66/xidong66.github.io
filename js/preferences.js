@@ -35,6 +35,7 @@
       '我的研究关注如何利用人工智能，从医学信号、图像及其他临床数据中学习生理过程及其随时间变化的表征。我对支持预测与模拟的模型感兴趣，希望为医学研究和医疗健康应用开发可靠、可解释的工具。'],
     'home.authors': ['#: Co-first author; ✳: Corresponding author', '#：共同第一作者；✳：通讯作者'],
     'home.review': ['[Under Review]', '[审稿中]'], 'home.reviewer': ['Reviewer', '审稿人'],
+    'home.submitted': ['[Submitted]', '[已投稿]'],
     'home.neu': ['Northeastern University', '东北大学'], 'home.dundee': ['University of Dundee', '邓迪大学'],
     'home.undergraduate': ['Undergraduate studies', '本科阶段'], 'home.current': ['Current', '在读'],
     'education.phdPeriod': ['2027 – Present', '2027 – 至今'],
