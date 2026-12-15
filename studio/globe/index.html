@@ -6,17 +6,19 @@
   <base href="/studio/globe/"/>
   <script src="../../js/preferences-init.js">
   </script>
-  <meta content="An interactive research workbench by Xidong Wu. Explore biosignals, medical imaging, and the places connecting my education." name="description"/>
+  <meta content="Explore Xidong Wu’s interactive study in Singapore, from pathology slides and spatial transcriptomics to electronic health records." name="description"/>
   <meta content="#f4f2eb" name="theme-color"/>
   <title>
    Personal Atlas · Xidong Wu
   </title>
   <link href="../../assets/img/favicon1.ico" rel="icon"/>
-  <link href="../../css/studio.css?v=20261006-visitors" rel="stylesheet"/>
-  <script src="../../js/studio.js?v=20261006-visitors" type="module">
+  <link href="../../css/studio.css?v=20261216-study" rel="stylesheet"/>
+  <script src="../../js/studio.js?v=20261216-study" type="module">
   </script>
   <link href="../../css/preferences.css" rel="stylesheet"/>
-  <script defer="" src="../../js/preferences.js?v=20261015-bug">
+  <link href="../../css/studio-study.css?v=20261216" rel="stylesheet"/>
+  <link href="../../css/studio-exhibits.css?v=20261216" rel="stylesheet"/>
+  <script defer="" src="../../js/preferences.js?v=20261216-study">
   </script>
  </head>
  <body>
@@ -29,22 +31,8 @@
    Skip to workbench
   </a>
   <header class="topbar">
-   <a aria-label="Xidong Wu academic homepage" class="monogram" href="../../index.html">
-    xw
-    <span>
-     .
-    </span>
-   </a>
-   <span class="topbar-label" data-i18n="studio.tagline">
-    A SMALL SPACE FOR BIG QUESTIONS
-   </span>
-   <a class="back-link" data-i18n="studio.home" data-i18n-mode="text" href="../../index.html">
-    Academic homepage
-    <span aria-hidden="true">
-     ↗
-    </span>
-   </a>
-  </header>
+   <a aria-label="Xidong Wu academic homepage" class="monogram" href="../../index.html">xw<span>.</span></a>
+   <h1 data-i18n="home.studio">Research Studio</h1>
   <div class="site-preferences studio-preferences" hidden="">
    <div class="site-clock">
     <span data-i18n="control.singapore">
@@ -95,134 +83,72 @@
     </span>
    </div>
   </div>
+   <a class="back-link" data-i18n="studio.home" href="../../index.html">Academic homepage ↗</a>
+  </header>
   <main id="workbench">
-   <div class="intro">
-    <div>
-     <p class="eyebrow" data-i18n="studio.eyebrow">
-      XIDONG WU / RESEARCH WORKBENCH
-     </p>
-     <h1>
-      <span data-i18n="studio.from">
-       From signals
-      </span>
-      <br/>
-      <span data-i18n="studio.to">
-       to
-      </span>
-      <em data-i18n="studio.possibilities">
-       possibilities.
-      </em>
-     </h1>
-    </div>
-    <p class="intro-note" data-i18n="studio.intro" data-i18n-mode="text">
-     <span data-i18n="studio.intro">
-      Biosignals, medical images, and a little curiosity.
-     </span>
-     <br/>
-     <span data-i18n="studio.invite">
-      Take a look around my desk.
-     </span>
-    </p>
-   </div>
    <div class="stage-shell">
-    <div aria-label="Interactive research desk" class="scene" id="desk-scene">
-     <div aria-hidden="true" class="scene-grid">
+    <div class="desk-controls">
+     <p class="interaction-note" data-i18n="studio.click">Click an object to explore</p>
+     <div class="cameras" hidden="" role="group" data-i18n-aria-label="room.cameras" aria-label="Camera views">
+      <button type="button" data-viewpoint="room" data-i18n="room.wide" aria-pressed="true">Room</button>
+      <button type="button" data-viewpoint="shelves" data-i18n="room.shelves" aria-pressed="false">Bookshelf</button>
+      <button type="button" data-viewpoint="desk" data-i18n="room.desk" aria-pressed="false">Desk</button>
+      <button type="button" data-viewpoint="cabinet" data-i18n="room.cabinet" aria-pressed="false">Archive</button>
+      <button type="button" data-viewpoint="bay" data-i18n="room.bay" aria-pressed="false">Bay view</button>
      </div>
-     <svg aria-label="Illustration of a research desk with a computer, globe, and ECG monitor" class="fallback-desk" role="img" viewbox="0 0 800 460">
-      <g stroke="#475b64" stroke-linejoin="round" stroke-width="3">
-       <path d="M130 310 540 280 710 350 285 391Z" fill="#d8d9ce">
-       </path>
-       <path d="M160 320v105m490-85v85m-337-38v45" fill="none">
-       </path>
-       <path d="M260 160h160v120H260z" fill="#c9d5d7">
-       </path>
-       <path d="M275 177h130v78H275z" fill="#1e3745">
-       </path>
-       <path d="M330 280v25m-40 0h90">
-       </path>
-       <circle cx="186" cy="230" fill="#b7d4d5" r="43">
-       </circle>
-       <ellipse cx="186" cy="230" fill="none" rx="20" ry="43">
-       </ellipse>
-       <path d="M145 230h82m-41 43v35m-25 0h50">
-       </path>
-       <path d="M470 232h145v75H470z" fill="#cdcfc4">
-       </path>
-       <path d="M481 244h96v49h-96z" fill="#183e3d">
-       </path>
-       <path d="m486 273 20 0 6-8 6 12 5-26 7 34 6-12h34" fill="none" stroke="#b8d6ad">
-       </path>
-       <path d="m300 330 105-9 55 24-109 11Z" fill="#c4c6bc">
-       </path>
-      </g>
-     </svg>
+     <button aria-pressed="false" class="motion-button" id="motion-toggle" type="button">Pause motion</button>
+    </div>
+    <div class="scene" id="desk-scene">
+     <img aria-hidden="true" class="fallback-desk" src="../../assets/studio/study.webp?v=20261216" width="1536" height="804" alt=""/>
      <canvas aria-label="3D research workbench. Use the buttons below to explore its objects." data-i18n-aria-label="a11y.desk" id="desk-canvas">
      </canvas>
-     <span class="scene-tag" data-i18n="studio.desk">
-      01 / THE DESK
-     </span>
-     <span class="scene-status" id="scene-status" role="status">
-      Preparing the workbench…
-     </span>
-     <span class="object-hint" hidden="" id="object-hint">
-     </span>
+     <span class="scene-status" id="scene-status" role="status">Preparing the workbench…</span>
+     <span class="object-hint" hidden="" id="object-hint"></span>
     </div>
-    <div class="desk-controls">
-     <p class="interaction-note" data-i18n="studio.click" data-i18n-mode="text">
-      <span aria-hidden="true" class="status-dot">
-      </span>
-      Click an object to explore
-     </p>
-     <div aria-label="Workbench objects" class="object-controls">
-      <button data-action="projects" data-i18n="studio.computer" data-i18n-mode="text" type="button">
-       Computer
-       <span>
-        ↗
-       </span>
-      </button>
-      <button data-action="signal" type="button">
-       ECG
-       <span>
-        ∿
-       </span>
-      </button>
-      <button data-action="atlas" data-i18n="studio.globe" data-i18n-mode="text" type="button">
-       Globe
-       <span>
-        ◎
-       </span>
-      </button>
-      <button data-action="notes" data-i18n="studio.notebook" data-i18n-mode="text" type="button">
-       Notebook
-       <span>
-        ↗
-       </span>
-      </button>
-      <button data-action="keyboard" data-i18n="studio.keyboard" data-i18n-mode="text" type="button">
-       Keyboard
-       <span>
-        ⌨
-       </span>
-      </button>
-      <button data-action="letter" data-i18n="studio.envelope" data-i18n-mode="text" type="button">
-       Envelope
-       <span>
-        ✉
-       </span>
-      </button>
-      <button data-action="board" data-i18n="studio.board" data-i18n-mode="text" type="button">
-       Circuit board
-       <span>⌁</span>
-      </button>
-      <button aria-pressed="false" data-action="lamp" data-i18n="studio.lamp" data-i18n-mode="text" type="button">
-       Lamp
-       <span>
-        ☼
-       </span>
-      </button>
-     </div>
-     <button aria-pressed="false" class="motion-button" id="motion-toggle" type="button">
-      Pause motion
+    <div role="group" class="object-controls" data-i18n-aria-label="room.objects" aria-label="Explore objects">
+     <button type="button" data-action="library">
+      <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 4h4v16H3zM8 4h4v16H8zM14 5l4-1 4 15-4 1z"/></svg>
+      <span data-i18n="room.shelves">Bookshelf</span>
+     </button>
+     <button type="button" data-action="spatial">
+      <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 2 2 7l10 5 10-5zM2 12l10 5 10-5M2 17l10 5 10-5"/></svg>
+      <span data-i18n="room.spatial">Spatial RNA</span>
+     </button>
+     <button type="button" data-action="pathology">
+      <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 14 15 2l7 7-12 12zM6 11l7 7M13 8l3 3"/></svg>
+      <span data-i18n="room.pathology">Pathology</span>
+     </button>
+     <button type="button" data-action="projects">
+      <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M2 4h20v13H2zM12 17v3M7 21h10M6 8l2 2-2 2M11 12h4"/></svg>
+      <span data-i18n="studio.computer">Computer</span>
+     </button>
+     <button type="button" data-action="ehr">
+      <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 3h14v18H5zM9 8h6M9 12h6M9 16h3"/></svg>
+      <span data-i18n="room.ehr">EHR</span>
+     </button>
+     <button type="button" data-action="atlas">
+      <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 18 0 9 9 0 1 0-18 0M3 12h18M12 3q-8 9 0 18 8-9 0-18"/></svg>
+      <span data-i18n="studio.globe">Globe</span>
+     </button>
+     <button type="button" data-action="archive">
+      <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 2h14v20H5zM5 15h14M5 18.5h14M12 5v7M9 7l6 3M9 10l6-3"/></svg>
+      <span data-i18n="room.archive">Specimens</span>
+     </button>
+     <button type="button" data-action="notes">
+      <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 3h15v18H5zM3 7h4M3 12h4M3 17h4M10 8h6"/></svg>
+      <span data-i18n="studio.notebook">Notebook</span>
+     </button>
+     <button type="button" data-action="keyboard">
+      <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M2 5h20v14H2zM6 15h12M6 9h.5m3 0h.5m3 0h.5m3 0h.5M7 12h.5m3 0h.5m3 0h.5"/></svg>
+      <span data-i18n="studio.keyboard">Keyboard</span>
+     </button>
+     <button type="button" data-action="board">
+      <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M1 12h5l2-4 3 10 3-15 3 9h6"/></svg>
+      <span data-i18n="room.ecg">ECG</span>
+     </button>
+     <button type="button" data-action="letter">
+      <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M2 5h20v14H2zM2 5l10 8L22 5"/></svg>
+      <span data-i18n="room.letter">Write a letter</span>
      </button>
     </div>
     <div class="desk-height-controls" hidden="" id="desk-height-controls">
@@ -241,36 +167,9 @@
      <span class="height-help" data-i18n="desk.help">Hold an arrow to adjust; release to stop.</span>
     </div>
    </div>
-   <div class="afterword">
-    <p data-i18n="studio.afterword" data-i18n-mode="text">
-     Medical signals tell stories.
-     <br/>
-     <span data-i18n="studio.afterwordSecond">
-      I build methods to help us read them.
-     </span>
-    </p>
-    <a data-i18n="studio.publications" data-i18n-mode="text" href="../../index.html#publications">
-     Explore the publications
-     <span aria-hidden="true">
-      ↗
-     </span>
-    </a>
-   </div>
    <noscript>
     <p class="fallback-message">
-     The 3D desk needs JavaScript. You can still explore
-     <a href="../../index.html#publications">
-      publications
-     </a>
-     ,
-     <a href="https://github.com/xidong66/MFEG-Net">
-      MFEG-Net code
-     </a>
-     ,
-     <a href="../../assets/pdf/XidongWuCV.pdf">
-      my CV
-     </a>
-     , or
+     Turn on JavaScript to explore the room or
      <a href="mailto:xidong03@163.com">
       email me
      </a>
@@ -298,6 +197,7 @@
     </div>
    </details>
   </footer>
+  <dialog id="exhibit-dialog" class="detail-dialog exhibit-dialog"></dialog>
   <dialog aria-labelledby="keyboard-title" class="detail-dialog" id="keyboard-dialog">
    <button aria-label="Close keyboard" class="close-button" data-close="" data-i18n-aria-label="a11y.keyboard" type="button">
     ×
@@ -440,8 +340,8 @@ a good beginning.</h2>
    <button aria-label="Close ECG" class="close-button" data-close="" data-i18n-aria-label="a11y.signal" type="button">
     ×
    </button>
-   <p class="eyebrow" data-i18n="studio.atScope">
-    ON THE OSCILLOSCOPE
+   <p class="eyebrow" data-i18n="room.atBoard">
+    ON THE CIRCUIT BOARD
    </p>
    <h2 data-i18n="studio.signalTitle" id="signal-title">
     A rhythm to explore.
@@ -469,9 +369,6 @@ a good beginning.</h2>
      Freeze trace
     </button>
    </div>
-   <a class="text-link" data-i18n="studio.signalResearch" href="../../index.html#publications">
-    Explore my biosignal research ↗
-   </a>
   </dialog>
   <dialog aria-labelledby="notes-title" class="detail-dialog" id="notes-dialog">
    <button aria-label="Close notebook" class="close-button" data-close="" data-i18n-aria-label="a11y.notes" type="button">

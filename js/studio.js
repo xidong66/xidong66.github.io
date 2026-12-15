@@ -1,3 +1,4 @@
+import { initExhibits } from './studio-exhibits.js';
 import { travelPlaces } from './travel-data.js';
 import { createStudioEntrance } from './studio-entrance.js';
 import { createLetterComposer } from './studio-letter.js';
@@ -25,7 +26,7 @@ const directAtlas = document.documentElement.dataset.atlasPage === 'true';
 const photoDialog = $('#photo-dialog');
 let galleryPlace = null, photoIndex = 0, atlasOrigin = null, closingAtlas = false;
 let desk, atlas, graphics, earth, deskLost = false, atlasLost = false;
-let paused = motionQuery.matches, lampOn = false, frozen = false;
+let paused = motionQuery.matches, frozen = false;
 let elapsed = 0, signalTime = 0, lastTime = 0, frameId = 0, selectedPlace = 'singapore';
 let heightHoldSource = null;
 const returnFocus = new WeakMap();
@@ -226,8 +227,20 @@ function initAtlas() {
   requestFrame();
 }
 
+const exhibitDialog = $('#exhibit-dialog');
+const openExhibit = initExhibits(exhibitDialog);
+const exhibits = ['pathology', 'spatial', 'ehr', 'archive', 'library'];
+const viewpoints = $('.cameras');
+function setView(name) {
+  if (!desk || deskLost || viewBusy || portalPanel) return;
+  desk.clearHover(); desk.setView(name, motionQuery.matches);
+  for (const button of viewpoints.children) button.setAttribute('aria-pressed', String(button.dataset.viewpoint === name));
+  requestFrame();
+}
+for (const button of viewpoints.children) button.addEventListener('click', () => setView(button.dataset.viewpoint));
+
 async function openDialog(id, source) {
-  const dialog = $(`#${id}-dialog`);
+  const dialog = exhibits.includes(id) ? exhibitDialog : $(`#${id}-dialog`);
   if (!dialog || dialog.open || viewBusy) return;
   stopDeskHeight();
   entrance.skip();
@@ -245,7 +258,8 @@ async function openDialog(id, source) {
     if (id === 'projects') alignMonitor();
   }
   if (id === 'atlas') { atlasOrigin = directAtlas ? null : desk?.getGlobeBounds(); atlasDialog.dataset.entered = 'false'; }
-  dialog.showModal();
+  if (dialog === exhibitDialog) openExhibit(id);
+  else dialog.showModal();
   if (id === 'letter') {
     const paper = $('#letter-form');
     if (!motionQuery.matches && !paper.hidden) paper.animate([{ opacity: 0, transform: 'perspective(1000px) rotateX(32deg) scale(.62) translateY(90px)' }, { opacity: 1, transform: 'perspective(1000px) rotateX(0) scale(1) translateY(0)' }], { duration: 900, easing: 'cubic-bezier(.22,.8,.25,1)' });
@@ -260,15 +274,11 @@ async function openDialog(id, source) {
 }
 
 function action(name, source) {
-  if (name === 'desk-up' || name === 'desk-down') startDeskHeight(name === 'desk-up' ? 1 : -1, 'mesh');
+  if (name === 'bay') setView(viewpoints.querySelector('[data-viewpoint=bay]').getAttribute('aria-pressed') === 'true' ? 'room' : 'bay');
+  else if (name === 'desk-up' || name === 'desk-down') startDeskHeight(name === 'desk-up' ? 1 : -1, 'mesh');
   else if (name === 'desk-stop') stopDeskHeight('mesh');
   else if (name === 'desk-toggle') adjustDeskHeight(name);
-  else if (name === 'lamp') {
-    lampOn = !lampOn; desk?.setLamp(lampOn);
-    const button = $('[data-action="lamp"]'); button.setAttribute('aria-pressed', String(lampOn));
-    showStatus(lampOn ? 'status.lampOn' : 'status.lampOff');
-    requestFrame();
-  } else openDialog(name === 'board' ? 'projects' : name, source || $(`[data-action="${name}"]`));
+  else openDialog(name === 'board' ? 'signal' : name, source || $(`[data-action="${name}"]`));
 }
 document.querySelectorAll('[data-action]').forEach(button => button.addEventListener('click', () => action(button.dataset.action, button)));
 document.querySelectorAll('.object-controls [data-action]').forEach(button => {
@@ -318,18 +328,18 @@ $('#signal-toggle').addEventListener('click', () => {
 $('#terminal-form').addEventListener('submit', event => {
   event.preventDefault();
   const input = $('#terminal-input'), text = input.value.trim(), command = text.toLowerCase();
-  const help = `${t('studio.available', 'Available commands:')}\nprojects · globe · notes · email · clear`;
+  const help = `${t('studio.available', 'Available commands:')}\nprojects · globe · notes · email · pathology · spatial · ehr · archive · library · clear`;
   const output = $('#terminal-output');
   output.dataset.used = 'true';
-  const destinations = { projects: 'projects', globe: 'atlas', notes: 'notes', email: 'letter' };
+  const destinations = new Map([['projects', 'projects'], ['globe', 'atlas'], ['notes', 'notes'], ['email', 'letter'], ...exhibits.map(id => [id, id])]);
   if (command === 'clear') output.textContent = 'XW / RESEARCH TERMINAL';
   else {
-    const answer = command === 'help' ? help : destinations[command] ? `${t('studio.opening', 'Opening')} ${command}…` : t('studio.unknown', 'Unknown command. Type help to explore.');
+    const answer = command === 'help' ? help : destinations.get(command) ? `${t('studio.opening', 'Opening')} ${command}…` : t('studio.unknown', 'Unknown command. Type help to explore.');
     output.textContent = `${output.textContent}\n\n> ${text}\n${answer}`.split('\n').slice(-18).join('\n');
     output.scrollTop = output.scrollHeight;
   }
   desk?.setTerminal(`> ${text || 'hello'}`); input.value = '';
-  if (destinations[command]) action(destinations[command]);
+  if (destinations.get(command)) action(destinations.get(command));
   requestFrame();
 });
 
@@ -365,7 +375,7 @@ function frame(now) {
   lastTime = now;
   if (!paused) { elapsed += delta; if (!frozen) signalTime += delta; }
   if (atlasDialog.open && atlas && !atlasLost) atlas.render(motionQuery.matches);
-  else if (desk && !deskLost && (desk.isCameraAnimating || portalPanel === 'projects' || !dialogs.some(dialog => dialog.open))) { desk.render(elapsed, Number($('#heart-rate').value), delta, motionQuery.matches); alignMonitor(); }
+  else if (desk && !deskLost && (desk.isCameraAnimating || portalPanel === 'projects' || !dialogs.some(dialog => dialog.open))) { desk.render(elapsed, delta, motionQuery.matches); alignMonitor(); }
   paintSignal();
   if ((atlasDialog.open && atlas && !atlasLost) || (desk && !deskLost && (desk.isCameraAnimating || portalPanel === 'projects' || (!dialogs.some(dialog => dialog.open) && (desk.isAnimating || !paused)))) || (!paused && graphics && signalDialog.open && !frozen)) requestFrame();
 }
@@ -408,12 +418,12 @@ window.addEventListener('popstate', () => {
 
 async function start() {
   try {
-    graphics = await import('./studio-scene.js');
+    graphics = await import('./studio-scene.js?v=20261216');
     earth = await graphics.loadEarth();
     desk = graphics.createDesk($('#desk-canvas'), earth, action, showHint, () => {
       deskLost = true; scene.classList.remove('ready');
       stopDeskHeight();
-      $('#desk-height-controls').hidden = true;
+      $('#desk-height-controls').hidden = true; viewpoints.hidden = true;
       showStatus('status.lost');
       entrance.skip();
       const pendingPanel = viewBusy && portalPanel;
@@ -421,17 +431,17 @@ async function start() {
       else desk?.endPortal();
     }, heightLabel, places);
     $('#desk-canvas').addEventListener('webglcontextrestored', () => {
-      deskLost = false; scene.classList.add('ready'); $('#desk-height-controls').hidden = false; desk.restore(); showStatus('status.restored'); requestFrame();
+      deskLost = false; scene.classList.add('ready'); $('#desk-height-controls').hidden = false; viewpoints.hidden = false; desk.restore(); showStatus('status.restored'); requestFrame();
     });
     scene.classList.add('ready');
-    $('#desk-height-controls').hidden = false; heightLabel();
+    $('#desk-height-controls').hidden = false; viewpoints.hidden = false; heightLabel();
     showStatus(earth.available ? 'status.ready' : 'status.mapless');
-    desk.setLamp(lampOn); desk.setTheme(window.SitePreferences?.theme === 'dark'); requestFrame();
+    desk.setTheme(window.SitePreferences?.theme === 'dark'); requestFrame();
     await entrance.play(desk);
     if (atlasDialog.open) initAtlas();
   } catch (error) {
     console.warn('Using the illustrated workbench.', error.message);
-    showStatus('status.unavailable');
+    $('#motion-toggle').hidden = true; showStatus('status.unavailable');
     entrance.play(null);
     if (atlasDialog.open) initAtlas();
   }
