@@ -1,14 +1,10 @@
-import { buildRoom } from './studio-room.js';
 import * as THREE from './vendor/three/three.module.js';
 
 const C = { ink: 0x3f5258, ivory: 0xd8d7c9, blue: 0x8eacb4, dark: 0x263e49, metal: 0xb0b8b4, paper: 0xebe5d4 };
 const outlines = new Map();
 const rad = THREE.MathUtils.degToRad;
 
-function material(color) {
-  const metal = [C.metal, C.ink, 0x7183a1, 0x697b94, 0x3e4e67].includes(color);
-  return new THREE.MeshStandardMaterial({ color, roughness: metal ? .32 : .66, metalness: metal ? .42 : .06 });
-}
+function material(color) { return new THREE.MeshStandardMaterial({ color, roughness: .78 }); }
 function outlined(geometry, color, parent, position = [0, 0, 0]) {
   const mesh = new THREE.Mesh(geometry, material(color));
   mesh.position.set(...position);
@@ -18,7 +14,7 @@ function outlined(geometry, color, parent, position = [0, 0, 0]) {
   // Geometry objects are shared by identical keys where possible.
   const key = `${geometry.type}:${JSON.stringify(geometry.parameters)}`;
   if (!outlines.has(key)) outlines.set(key, new THREE.EdgesGeometry(geometry, 28));
-  const edges = new THREE.LineSegments(outlines.get(key), new THREE.LineBasicMaterial({ color: C.ink, transparent: true, opacity: .17 }));
+  const edges = new THREE.LineSegments(outlines.get(key), new THREE.LineBasicMaterial({ color: C.ink, transparent: true, opacity: .4 }));
   mesh.add(edges);
   return mesh;
 }
@@ -138,64 +134,75 @@ function rendererFor(canvas, shadows = false) {
 export function createDesk(canvas, earth, onAction, onHover, onLost, onHeight = () => {}, places = {}) {
   const renderer = rendererFor(canvas, true);
   const scene = new THREE.Scene();
-  // Use a fixed reference distance for zoom and full-screen camera hand-offs.
-  const distance = 17;
-  let horizontalSpan = 18.8;
-  const camera = new THREE.PerspectiveCamera(33, 1.91, .1, 100);
-  camera.position.set(0, 8.7, 16.27); camera.lookAt(0, 3.78, 0);
-  const ambient = new THREE.HemisphereLight(0xc5d8ff, 0x866789, 1.58); scene.add(ambient);
-  const sun = new THREE.DirectionalLight(0xc2dbff, 2);
-  sun.position.set(-4, 12, 7); sun.castShadow = true;
+  const camera = new THREE.OrthographicCamera(-7, 7, 5, -5, .1, 100);
+  camera.position.set(11, 9, 13); camera.lookAt(0, 2.7, 0);
+  const ambient = new THREE.HemisphereLight(0xffffff, 0x87938d, 2.4); scene.add(ambient);
+  const sun = new THREE.DirectionalLight(0xfff8e7, 3.2);
+  sun.position.set(-5, 12, 7); sun.castShadow = true;
   sun.shadow.mapSize.set(1024, 1024);
   Object.assign(sun.shadow.camera, { left: -8, right: 8, top: 8, bottom: -8 });
   sun.shadow.bias = -.001; sun.shadow.normalBias = .035; scene.add(sun);
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry(200, 200), new THREE.ShadowMaterial({ opacity: .12 }));
+  floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true; floor.position.y = .03; scene.add(floor);
   const desk = new THREE.Group(); scene.add(desk);
   const desktop = new THREE.Group(); desk.add(desktop);
   const columns = [], objects = [];
-  for (const x of [-4.25, 4.25]) {
-    columns.push(box(desk, [.34, 2.6, .38], [x, 1.35, .1], 0x7183a1));
+  box(desktop, [8.5, .2, 4.25], [0, 2.75, 0], 0xd3d3c2);
+  box(desktop, [8.48, .045, 4.23], [0, 2.866, 0], 0xe6e1d0);
+  for (const x of [-3.2, 3.2]) {
+    columns.push(box(desk, [.28, 2.6, .32], [x, 1.35, -.3], C.metal));
+    box(desk, [.42, 1.2, .46], [x, .7, -.3], 0xc6ccc5);
+    box(desk, [.55, .15, 2.7], [x, .12, -.3], C.metal);
+    for (const z of [-1.5, .9]) box(desk, [.55, .07, .3], [x, .035, z], C.ink);
   }
-  box(desktop, [8.55, .26, .28], [0, 2.08, -.3], 0x253353);
-  function object(action, label, position, parent = desktop) {
+  box(desktop, [6.5, .22, .24], [0, 1.9, -.3], C.metal);
+
+  function object(action, label, position) {
     const group = new THREE.Group(); group.position.set(...position);
-    group.userData = { action, label }; group.name = action; parent.add(group); objects.push(group); return group;
+    group.userData = { action, label }; group.name = action; desktop.add(group); objects.push(group); return group;
   }
-  const room = buildRoom(THREE, scene, desk, desktop, object, drawing, panel);
-  const computer = object('projects', 'Computer / research projects', [0, 2.9, -1.26]);
-  box(computer,[1.62,.1,.76],[0,.06,.08],0x3e4e67);
-  box(computer,[.37,.68,.23],[0,.44,-.12],0x697b94);
-  box(computer,[3.52,2.19,.2],[0,1.54,0],0x0a1221);
-  const terminal = drawing(768, 480);
-  const computerScreen = panel(computer,[3.36,2.04],[0,1.55,.105],terminal.texture);
-  const keyboard = object('keyboard', 'Keyboard / research terminal', [0, 2.93, 1.15]);
-  box(keyboard, [2.1, .13, .8], [0, .09, 0], 0x233653).rotation.x = .09;
-  // Keycaps share geometry and a single legend texture.
-  const keys = drawing(1024, 384);
-  const caps = new THREE.InstancedMesh(new THREE.BoxGeometry(.13,.075,.122), material(0xffffff), 52);
-  const legends = ['1234567890-=←','QWERTYUIOP[]∖','ASDFGHJKL;↵  ','ZXCVBNM,./ ↑ '];
-  keys.ctx.fillStyle='#effaff'; keys.ctx.font='bold 33px monospace';
-  keys.ctx.textAlign='center';
-  for (let row=0;row<4;row++) for (let col=0;col<13;col++) {
-    const i=row*13+col;
-    caps.setMatrixAt(i,new THREE.Matrix4().makeTranslation((col-6)*.148,.19,-.27+row*.15));
-    caps.setColorAt(i,new THREE.Color(i===0 ? 0xff8257 : col===12 ? 0x3c85a4 : i<13 ? 0x465777 : 0x243551));
-    keys.ctx.fillText(legends[row][col], (col+.5)*1024/13, row*96+60);
+  const computer = object('projects', 'Computer / research projects', [-.75, 2.89, -1.05]);
+  cylinder(computer, .5, .1, [0, .05, .02], C.metal);
+  box(computer, [.45, .35, .4], [0, .23, -.15], C.ivory);
+  box(computer, [2.25, 1.75, 1.05], [0, 1.15, -.15], C.blue);
+  box(computer, [2.1, 1.63, .1], [0, 1.15, .42], 0xb8cac9);
+  box(computer, [1.83, 1.22, .04], [0, 1.22, .486], C.dark);
+  const terminal = drawing(640, 420);
+  const computerScreen = panel(computer, [1.72, 1.11], [0, 1.24, .511], terminal.texture);
+  for (let i = 0; i < 6; i++) box(computer, [.028, .15, .04], [-.66 + i * .065, .53, .49], C.ink);
+  cylinder(computer, .045, .035, [.81, .55, .51], C.blue).rotation.x = Math.PI / 2;
+  const keyboard = object('keyboard', 'Keyboard / research terminal', [-.6, 2.89, 1.35]);
+  box(keyboard, [2.1, .13, .8], [0, .09, 0], 0xb7beb8).rotation.x = .09;
+  for (let row = 0; row < 4; row++) {
+    for (let column = 0; column < 13; column++) {
+      box(keyboard, [.122, .065, .12], [-.9 + column * .148, .19, -.27 + row * .15], column < 2 && row === 0 ? C.blue : C.paper);
+    }
   }
-  caps.castShadow=true; keyboard.add(caps);
-  const legendsPanel=panel(keyboard,[1.924,.6],[0,.231,-.045],keys.texture);
-  legendsPanel.material.transparent=true;
-  box(keyboard,[.77,.064,.116],[0,.19,.346],0x739eb0);
+  box(keyboard, [.77, .05, .13], [0, .2, .35], C.paper);
   cable(desktop, [[.35, 2.92, 1.15], [.7, 2.94, .5], [.6, 2.94, -.6], [-.4, 2.96, -1.05]]);
 
-  keyboard.scale.set(1.29,1,1.27);
-  const notebook = object('notes', 'Notebook / research questions', [-2.58, 2.93, 1.04]);
+  const scope = object('signal', 'Oscilloscope / synthetic ECG', [1.4, 2.89, -.6]);
+  box(scope, [2.05, 1.23, 1.13], [0, .66, 0], C.ivory);
+  box(scope, [2.07, 1.13, .06], [0, .66, .596], 0xc2c8b9);
+  box(scope, [1.42, .91, .035], [-.22, .69, .637], C.dark);
+  const trace = drawing(512, 320);
+  panel(scope, [1.27, .77], [-.22, .72, .66], trace.texture);
+  for (const y of [.93, .58, .28]) {
+    const knob = cylinder(scope, .1, .07, [.79, y, .66], C.ink); knob.rotation.x = Math.PI / 2;
+    box(scope, [.023, .074, .02], [.79, y + .02, .7], C.paper);
+  }
+  for (const x of [-.7, .7]) box(scope, [.2, .06, .6], [x, .025, 0], C.ink);
+  rod(scope, [-.63, 1.31, 0], [-.63, 1.46, 0], .045);
+  rod(scope, [.63, 1.31, 0], [.63, 1.46, 0], .045);
+  rod(scope, [-.63, 1.46, 0], [.63, 1.46, 0], .05);
+  cable(desktop, [[2.1, 3.1, .07], [2.6, 2.94, .4], [2.5, 2.94, 1.3], [1.8, 2.96, 1.2]], 0x637f7a);
+
+  const notebook = object('notes', 'Notebook / research questions', [-3.1, 2.92, 1.1]);
   notebook.rotation.y = -.22;
-  box(notebook, [1.17, .13, 1.6], [0, .065, 0], 0x633924);
-  box(notebook, [.055,.14,1.61], [-.563, .079,0],0x3e2119);
-  box(notebook, [.035,.01,.27], [.25,.077,.85],0xcb4c42);
-  box(notebook, [1.14, .087, 1.6], [.028, .065, .016], C.paper);
+  box(notebook, [1.17, .13, 1.6], [0, .065, 0], C.blue);
+  box(notebook, [1.1, .075, 1.5], [.03, .055, 0], C.paper);
   const note = drawing(320, 440);
-  note.ctx.fillStyle = '#956451'; note.ctx.fillRect(0, 0, 320, 440);
+  note.ctx.fillStyle = '#839fab'; note.ctx.fillRect(0, 0, 320, 440);
   note.ctx.fillStyle = '#f1ebdb'; note.ctx.font = '18px monospace';
   note.ctx.fillText('FIELD NOTES', 34, 70); note.ctx.fillRect(34, 92, 250, 2);
   note.ctx.font = '32px Georgia'; note.ctx.fillText('Signals.', 34, 169); note.ctx.fillText('Images.', 34, 215); note.ctx.fillText('Ideas.', 34, 261);
@@ -203,7 +210,7 @@ export function createDesk(canvas, earth, onAction, onHover, onLost, onHeight = 
   panel(notebook, [1.12, 1.54], [0, .135, 0], note.texture).rotation.x = -Math.PI / 2;
   rod(notebook, [.8, .12, -.65], [.8, .12, .6], .034, C.ink);
 
-  const littleGlobe = object('atlas', 'Globe / connected places', [4.66, 2.9, -.39]);
+  const littleGlobe = object('atlas', 'Globe / connected places', [-3.35, 2.89, -.5]);
   cylinder(littleGlobe, .38, .1, [0, .05, 0], C.metal);
   rod(littleGlobe, [0, .1, 0], [0, .45, 0], .055, C.ink);
   const globeMount = new THREE.Group(); globeMount.position.set(0, 1.08, 0); globeMount.rotation.z = rad(-23.4); littleGlobe.add(globeMount);
@@ -217,26 +224,25 @@ export function createDesk(canvas, earth, onAction, onHover, onLost, onHeight = 
   const meridian = new THREE.Mesh(new THREE.TorusGeometry(.73, .018, 8, 80, Math.PI), material(C.ink)); meridian.rotation.z = Math.PI / 2; globeMount.add(meridian);
   rod(globeMount, [0, -.82, 0], [0, .82, 0], .025, C.ink);
 
-  littleGlobe.scale.setScalar(1.28);
-  const pcb = object('board', 'Circuit board / embedded AI', [4.63, 2.92, 1.51]); pcb.rotation.y = -.12;
+  const lamp = object('lamp', 'Lamp / switch the light', [3.2, 2.89, -1]);
+  cylinder(lamp, .38, .09, [0, .05, 0], C.ink);
+  rod(lamp, [0, .1, 0], [.05, 1.25, -.3], .06, C.ink);
+  rod(lamp, [.05, 1.25, -.3], [-.8, 2.15, -.15], .06, C.ink);
+  for (const pos of [[.05, 1.25, -.3], [-.8, 2.15, -.15]]) cylinder(lamp, .1, .16, pos, C.metal).rotation.x = Math.PI / 2;
+  const shade = outlined(new THREE.ConeGeometry(.44, .5, 32, 1, true), C.blue, lamp, [-.8, 1.93, -.15]);
+  shade.rotation.z = -.15;
+  const bulbMaterial = new THREE.MeshBasicMaterial({ color: 0xcfcfc0 });
+  const bulb = new THREE.Mesh(new THREE.SphereGeometry(.15, 16, 12), bulbMaterial); bulb.position.set(-.8, 1.76, -.15); lamp.add(bulb);
+  const lampLight = new THREE.PointLight(0xffcc80, 0, 5, 2); lampLight.position.copy(bulb.position); lamp.add(lampLight);
+
+  const pcb = object('board', 'Circuit board / embedded AI', [1.25, 2.92, .8]); pcb.rotation.y = -.12;
   box(pcb, [1.35, .065, .85], [0, .035, 0], 0x6e9290);
   box(pcb, [.48, .1, .45], [-.12, .115, 0], C.dark);
   for (let i = 0; i < 9; i++) for (const z of [-.29, .29]) box(pcb, [.024, .02, .12], [-.32 + i * .052, .09, z], C.paper);
   for (let i = 0; i < 5; i++) box(pcb, [.1, .14, .13], [.49, .11, -.28 + i * .14], C.metal);
 
-  const traces = drawing(512, 288);
-  const track = traces.ctx;
-  track.fillStyle='#114851';track.fillRect(0,0,512,288);
-  for (let i=0;i<17;i++){
-    const x=5+i*28;
-    track.strokeStyle=i%3?'#44a68d':'#cdad62';track.lineWidth=3;
-    track.beginPath();track.moveTo(x,8);track.lineTo(x,37+i%4*11);track.lineTo(232,145);track.lineTo(x,225-i%5*5);track.lineTo(x,276);track.stroke();
-    track.fillStyle='#bccdca';track.fillRect(x-5,8,10,13);track.fillRect(x-5,269,10,13);
-  }
-  panel(pcb,[1.32,.831],[0,.073,0],traces.texture).rotation.x=-Math.PI/2;
-  box(pcb,[.09,.06,.045],[-.53,.1,-.23],0x72ffe3).material.emissive.set(0x57ecbd);
-  const envelope = object('letter', 'Envelope / write a little letter', [2.47, 2.94, 1.05]);
-  envelope.rotation.y = -.13; envelope.scale.setScalar(1.19);
+  const envelope = object('letter', 'Envelope / write a little letter', [2.9, 2.93, 1.3]);
+  envelope.rotation.y = -.15;
   box(envelope, [1.45, .035, .93], [0, .025, 0], C.paper);
   const stationery = drawing(600, 380);
   const letterContext = stationery.ctx;
@@ -293,49 +299,32 @@ export function createDesk(canvas, earth, onAction, onHover, onLost, onHeight = 
     if (height === 75 || height === 115) heightDirection = 0;
     applyHeight();
   }
-  const profiles = { bay: [0,0,0,0], projects: [.08, 0, 0, -.025], pathology: [.13, 0, .08, .02], ehr: [.13, 0, -.08, -.02], atlas: [.09, 0, .09, 0],
-    notes: [.13, 0, .06, -.025], keyboard: [.09, -.045, .025, 0], letter: [.15, -.07, -.04, 0], spatial: [.04, 0, .04, 0], archive: [0,0,0,0], library: [0,0,0,0], board: [.1, 0, -.04, 0] };
+  const profiles = { projects: [.08, 0, 0, -.025], signal: [.08, 0, 0, .025], atlas: [.09, 0, .09, 0],
+    notes: [.13, 0, .06, -.025], keyboard: [.09, -.045, .025, 0], letter: [.15, -.07, -.04, 0], lamp: [.04, 0, 0, .025], board: [.1, 0, -.04, 0] };
   const reactions = objects.map(group => {
     const edges = [], materials = [];
     group.traverse(node => { if (node.isLineSegments) edges.push(node.material); if (node.isMesh && node.material.emissive) materials.push(node.material); });
     return { group, position: group.position.clone(), rotation: group.rotation.clone(), amount: 0, edges, materials };
   });
 
-  let terminalMessage = 'MEDICAL WORLD MODELS', lastPaint = -1;
-  const hoverAmounts = {};
-  // A rotating constellation on the main monitor. Draw at a lower frequency
-  // than the scene to avoid uploading an unchanged texture on every frame.
+  let terminalMessage = 'click to explore';
   function updateTerminal(time) {
-    const tick = Math.floor(time * 12);
-    if (tick === lastPaint) return;
-    lastPaint = tick;
     const { ctx } = terminal;
-    const bg = ctx.createRadialGradient(395,220,20,395,220,395);
-    bg.addColorStop(0,'#282861'); bg.addColorStop(1,'#050f21');
-    ctx.fillStyle=bg;ctx.fillRect(0,0,768,480);
-    ctx.fillStyle='#74f7ff'; ctx.font='bold 22px monospace';ctx.fillText('XW  /  RESEARCH',28,40);
-    ctx.fillText('02',703,40);
-    for(let i=0;i<7;i++){
-      ctx.beginPath();ctx.ellipse(384,228,244-i*7,91+i*4,time*.11+i*.46,0,Math.PI*2);
-      ctx.strokeStyle=i%2?'#cf93ff55':'#58eeff61';ctx.lineWidth=1.6;ctx.stroke();
-    }
-    for(let i=0;i<1200;i++){
-      const a=i*2.4+time*.38, y=2*i/1200-1, r=Math.sqrt(1-y*y)*(136+16*Math.sin(4*a+6*y+time));
-      const z=Math.sin(a), sz=1.4+(z+1)*1.45;
-      ctx.fillStyle=z<-.1?'#769bf891':y>.23?'#f3aeff':'#87fffa';
-      ctx.fillRect(384+Math.cos(a)*r,228+y*146+z*8,sz,sz);
-    }
-    ctx.fillStyle='#d1faff';ctx.textAlign='center';ctx.font='bold 25px monospace';
-    ctx.fillText(terminalMessage,384,448,720);ctx.textAlign='left';
-    terminal.texture.needsUpdate=true;
+    ctx.fillStyle = '#213c48'; ctx.fillRect(0, 0, 640, 420);
+    ctx.fillStyle = '#a9c6bf'; ctx.font = '17px monospace'; ctx.fillText('XW / RESEARCH TERMINAL', 35, 48);
+    ctx.fillStyle = '#e0e9d4'; ctx.font = '38px monospace'; ctx.fillText('Hello, world.', 35, 132);
+    ctx.fillStyle = '#a9c6bf'; ctx.font = '21px monospace';
+    ['> BIOSIGNALS', '> MEDICAL IMAGING', '> OPEN QUESTIONS'].forEach((text, i) => ctx.fillText(text, 35, 208 + i * 47));
+    ctx.font = '15px monospace'; ctx.fillText(terminalMessage, 35, 382);
+    if (Math.floor(time * 1.4) % 2 === 0) ctx.fillRect(515, 367, 12, 18);
+    terminal.texture.needsUpdate = true;
   }
-  updateTerminal(0);
   const raycaster = new THREE.Raycaster(), pointer = new THREE.Vector2();
   const surfaces = [];
   // Decorative LineSegments have a world-space picking tolerance much wider
   // than their drawn edges. Pick only visible mesh surfaces, including the
   // noninteractive desktop/supports, so neither outlines nor hidden objects steal hits.
-  desk.traverse(node => { if (node.isMesh && !node.userData.skipPick) surfaces.push(node); });
+  desk.traverse(node => { if (node.isMesh) surfaces.push(node); });
   let hovered = null, focused = null;
   function pick(event) {
     if (portalRect) return null;
@@ -351,10 +340,9 @@ export function createDesk(canvas, earth, onAction, onHover, onLost, onHeight = 
   }
   let pressed = null;
   let cameraFlight = null, portalRect = null, homeView = null, cameraFocus = null;
-  let view = 'room';
   const benchPosition = camera.position.clone(), benchQuaternion = camera.quaternion.clone();
   function cameraPose(position, target, up, zoom) {
-    const sample = new THREE.PerspectiveCamera(); sample.position.copy(position); sample.up.copy(up); sample.lookAt(target);
+    const sample = new THREE.OrthographicCamera(); sample.position.copy(position); sample.up.copy(up); sample.lookAt(target);
     return { position, quaternion: sample.quaternion.clone(), up, zoom };
   }
   function flyCamera(to, immediate = false, duration = 950) {
@@ -370,56 +358,20 @@ export function createDesk(canvas, earth, onAction, onHover, onLost, onHeight = 
     const ease = progress < .5 ? 4 * progress ** 3 : 1 - (-2 * progress + 2) ** 3 / 2;
     camera.position.lerpVectors(flight.from.position, flight.to.position, ease);
     camera.quaternion.slerpQuaternions(flight.from.quaternion, flight.to.quaternion, ease);
-    camera.zoom = THREE.MathUtils.lerp(flight.from.zoom, flight.to.zoom, ease);
-    // Approach the glass above the standing desk, then lower the camera.
-    // Match the field of view to our distance from the window during the turn.
-    const enteringBay = flight.to.position.z < -1.5;
-    if (enteringBay || flight.from.position.z < -1.5) {
-      const start = enteringBay ? flight.from : flight.to;
-      const end = enteringBay ? flight.to : flight.from;
-      const t = enteringBay ? ease : 1-ease;
-      const glide = 1-(1-t)**3;
-      camera.position.lerpVectors(start.position,end.position,glide);
-      // The top of the monitor is at y=5.54 plus the desk lift.
-      const rise = THREE.MathUtils.smoothstep(t,0,.52);
-      const descend = THREE.MathUtils.smoothstep(t,.65,1);
-      const clearance = 5.92 + lift;
-      camera.position.y = THREE.MathUtils.lerp(
-        THREE.MathUtils.lerp(start.position.y,clearance,rise),end.position.y,descend);
-      const target = new THREE.Vector3(0,5.08,-3.95);
-      const aim = new THREE.Quaternion().setFromRotationMatrix(
-        new THREE.Matrix4().lookAt(camera.position,target,new THREE.Vector3(0,1,0)));
-      camera.quaternion.slerp(aim,Math.min(1,t*3));
-      const width = THREE.MathUtils.lerp(start.position.distanceTo(target)/start.zoom,
-        end.position.distanceTo(target)/end.zoom,t);
-      camera.zoom = camera.position.distanceTo(target)/width;
-    }
-    camera.updateProjectionMatrix();
+    camera.zoom = THREE.MathUtils.lerp(flight.from.zoom, flight.to.zoom, ease); camera.updateProjectionMatrix();
     if (progress === 1) { camera.up.copy(flight.to.up); cameraFlight = null; flight.resolve(true); }
   }
-  function framingZoom(width, height) { return horizontalSpan / Math.max(width, height * canvas.clientWidth / canvas.clientHeight); }
-  // Framing is independent of desk height. A closer view tracks its own pose
-  // so leaving a full-screen panel takes you back to the same part of the room.
-  function roomPose() {
-    if (view === 'room') return { position: benchPosition, quaternion: benchQuaternion, up: new THREE.Vector3(0,1,0), zoom: 1 };
-    if (view === 'bay') return cameraPose(new THREE.Vector3(0,5.08,-1.62),new THREE.Vector3(0,5.08,-3.95),
-      new THREE.Vector3(0,1,0),framingZoom(88.5,46.2));
-    const side = view === 'shelves' ? -1 : view === 'cabinet' ? 1 : 0;
-    const target = new THREE.Vector3(side*4.31, side ? 3.92 : 4.07, side ? -1.3 : 0);
-    const position = target.clone().add(new THREE.Vector3(-side*4.9, side ? 4.3 : 8.2, side ? 13.9 : 14.9));
-    return cameraPose(position, target, new THREE.Vector3(0,1,0), side ? framingZoom(10.2,7.6) : framingZoom(12.6,6.68));
-  }
+  function framingZoom(width, height) { return (camera.right - camera.left) / Math.max(width, height * canvas.clientWidth / canvas.clientHeight); }
   function homePose() {
     const rect = canvas.getBoundingClientRect(), original = portalRect;
-    const pose = original.pose;
-    const pixels = original.width / original.span, right = new THREE.Vector3(1, 0, 0).applyQuaternion(pose.quaternion), up = new THREE.Vector3(0, 1, 0).applyQuaternion(pose.quaternion);
+    const pixels = original.width / original.span, right = new THREE.Vector3(1, 0, 0).applyQuaternion(benchQuaternion), up = new THREE.Vector3(0, 1, 0).applyQuaternion(benchQuaternion);
     const shift = right.multiplyScalar((rect.left + rect.width / 2 - original.left - original.width / 2) / pixels)
       .add(up.multiplyScalar((original.top + original.height / 2 - rect.top - rect.height / 2) / pixels));
-    return { position: pose.position.clone().add(shift), quaternion: pose.quaternion.clone(), up: new THREE.Vector3(0, 1, 0), zoom: horizontalSpan / (rect.width / pixels) };
+    return { position: benchPosition.clone().add(shift), quaternion: benchQuaternion.clone(), up: new THREE.Vector3(0, 1, 0), zoom: (camera.right - camera.left) / (rect.width / pixels) };
   }
   function screenRect() {
     scene.updateMatrixWorld(true); const rect = canvas.getBoundingClientRect();
-    const corners = [[-1.68, -1.02, 0], [1.68, 1.02, 0]].map(p => computerScreen.localToWorld(new THREE.Vector3(...p)).project(camera));
+    const corners = [[-.86, -.555, 0], [.86, .555, 0]].map(p => computerScreen.localToWorld(new THREE.Vector3(...p)).project(camera));
     return { x: rect.left + (corners[0].x + 1) * rect.width / 2, y: rect.top + (1 - corners[1].y) * rect.height / 2,
       width: (corners[1].x - corners[0].x) * rect.width / 2, height: (corners[1].y - corners[0].y) * rect.height / 2 };
   }
@@ -461,27 +413,21 @@ export function createDesk(canvas, earth, onAction, onHover, onLost, onHeight = 
   });
   function resize() {
     const width = canvas.clientWidth, height = canvas.clientHeight;
-    if (!width || !height) return;
     renderer.setSize(width, height, false);
     const aspect = width / height;
     // Fit the full height range once per viewport. Height changes never move or zoom the camera.
-    horizontalSpan = Math.max(18.8, aspect * 9.82);
-    camera.aspect = aspect;
-    camera.fov = THREE.MathUtils.radToDeg(2 * Math.atan(horizontalSpan / (2 * aspect * distance)));
+    const horizontalSpan = Math.max(aspect < 1.2 ? 13.1 : 19, aspect * 8.9);
+    camera.left = -horizontalSpan / 2; camera.right = horizontalSpan / 2;
+    camera.top = horizontalSpan / aspect / 2; camera.bottom = -camera.top;
     camera.updateProjectionMatrix();
-    if (!portalRect) {
-      const pose = roomPose();
-      if (cameraFlight) cameraFlight.to = pose;
-      else { camera.position.copy(pose.position); camera.quaternion.copy(pose.quaternion); camera.zoom = pose.zoom; }
-    }
-    if (portalRect && cameraFocus && !cameraFlight) camera.zoom = framingZoom(...({ projects: [3.96, 2.75], atlas: [2.85, 2.95], letter: [3.2, 3] }[cameraFocus]));
+    if (portalRect && cameraFocus && !cameraFlight) camera.zoom = framingZoom(...({ projects: [2.7, 2.15], atlas: [2.25, 2.35], letter: [3.2, 3] }[cameraFocus]));
     camera.updateProjectionMatrix();
     renderer.render(scene, camera);
   }
   new ResizeObserver(resize).observe(canvas); resize();
   canvas.addEventListener('webglcontextlost', event => { event.preventDefault(); onLost(); });
   return {
-    render(time, delta = 1 / 30, reduced = false) {
+    render(time, rate, delta = 1 / 30, reduced = false) {
       interactionAnimating = false;
       advanceCamera();
       advanceHeightHold();
@@ -497,48 +443,41 @@ export function createDesk(canvas, earth, onAction, onHover, onLost, onHeight = 
         if (Math.abs(reaction.amount - target) < .001) reaction.amount = target;
         else interactionAnimating = true;
         const amount = reduced ? 0 : reaction.amount, profile = profiles[reaction.group.userData.action];
-        hoverAmounts[reaction.group.userData.action] = amount;
         reaction.group.position.y = reaction.position.y + profile[0] * amount;
         reaction.group.rotation.set(reaction.rotation.x + profile[1] * amount, reaction.rotation.y + profile[2] * amount, reaction.rotation.z + profile[3] * amount);
-        for (const edge of reaction.edges) { edge.opacity = .17 + reaction.amount * .48; edge.color.set(active ? 0x527f90 : C.ink); }
-        for (const material of reaction.materials) { material.emissive.set(0x74bccc); material.emissiveIntensity = reaction.amount * .22; }
+        for (const edge of reaction.edges) { edge.opacity = .4 + reaction.amount * .48; edge.color.set(active ? 0x527f90 : C.ink); }
+        for (const material of reaction.materials) { material.emissive.set(0x416d80); material.emissiveIntensity = reaction.amount * .14; }
       }
       smallEarth.rotation.y = -1.8 + time * .07;
-      updateTerminal(time); room.update(time, hoverAmounts);
+      updateTerminal(time); drawSignal(trace.ctx, 512, 320, time, rate); trace.texture.needsUpdate = true;
       renderer.render(scene, camera);
     },
     get height() { return height; },
     getGlobeBounds() {
       scene.updateMatrixWorld(true);
       const point = smallEarth.getWorldPosition(new THREE.Vector3()).project(camera), rect = canvas.getBoundingClientRect();
-      const depth = -smallEarth.getWorldPosition(new THREE.Vector3()).applyMatrix4(camera.matrixWorldInverse).z;
-      const radius = .65 * 1.28 * camera.zoom * distance / (horizontalSpan * depth) * rect.width;
+      const radius = .65 * camera.zoom / (camera.right - camera.left) * rect.width;
       return { x: rect.left + (point.x + 1) * rect.width / 2, y: rect.top + (1 - point.y) * rect.height / 2, size: radius * 2 };
     },
     get targetHeight() { return targetHeight; },
     get isAnimating() { return Boolean(cameraFlight || heightDirection) || height !== targetHeight || interactionAnimating; },
     get isCameraAnimating() { return Boolean(cameraFlight); },
     getScreenRect: screenRect,
-    setView(name, reduced) { view = name; flyCamera(roomPose(), reduced, 830); },
-    beginPortal() {
-      const { left, top, width, height } = canvas.getBoundingClientRect();
-      portalRect = { left, top, width, height, span: horizontalSpan / camera.zoom,
-        pose: { position: camera.position.clone(), quaternion: camera.quaternion.clone() } };
-    },
+    beginPortal() { const rect = canvas.getBoundingClientRect(); portalRect = { left: rect.left, top: rect.top, width: rect.width, height: rect.height, span: camera.right - camera.left }; },
     matchPortal() { resize(); homeView = homePose(); return flyCamera(homeView, true); },
     focusObject(action, immediate = false) {
       cameraFocus = action; scene.updateMatrixWorld(true);
       const up = new THREE.Vector3(0, 1, 0); let target, position;
-      if (action === 'projects') { target = computerScreen.getWorldPosition(new THREE.Vector3()); position = target.clone().add(new THREE.Vector3(0, 0, distance)); }
-      else if (action === 'atlas') { target = smallEarth.getWorldPosition(new THREE.Vector3()); position = target.clone().add(new THREE.Vector3(0, .45, distance)); }
-      else { target = envelope.getWorldPosition(new THREE.Vector3()); position = target.clone().add(new THREE.Vector3(0, distance, .02)); up.set(0, 0, -1); }
-      return flyCamera(cameraPose(position, target, up, framingZoom(...({ projects: [3.96, 2.75], atlas: [2.85, 2.95], letter: [3.2, 3] }[action]))), immediate);
+      if (action === 'projects') { target = computerScreen.getWorldPosition(new THREE.Vector3()); position = target.clone().add(new THREE.Vector3(0, 0, 13)); }
+      else if (action === 'atlas') { target = smallEarth.getWorldPosition(new THREE.Vector3()); position = target.clone().add(new THREE.Vector3(0, .45, 13)); }
+      else { target = envelope.getWorldPosition(new THREE.Vector3()); position = target.clone().add(new THREE.Vector3(0, 12, .02)); up.set(0, 0, -1); }
+      return flyCamera(cameraPose(position, target, up, framingZoom(...({ projects: [2.7, 2.15], atlas: [2.25, 2.35], letter: [3.2, 3] }[action]))), immediate);
     },
-    returnToBench(immediate = false) { cameraFocus = null; return flyCamera(homeView || roomPose(), immediate, 850); },
-    endPortal() { cameraFocus = null; portalRect = null; homeView = null; cameraFlight?.resolve(false); cameraFlight = null; camera.up.set(0, 1, 0); resize(); },
+    returnToBench(immediate = false) { cameraFocus = null; return flyCamera(homeView || { position: benchPosition, quaternion: benchQuaternion, up: new THREE.Vector3(0, 1, 0), zoom: 1 }, immediate, 850); },
+    endPortal() { cameraFocus = null; portalRect = null; homeView = null; cameraFlight?.resolve(false); cameraFlight = null; camera.position.copy(benchPosition); camera.quaternion.copy(benchQuaternion); camera.up.set(0, 1, 0); camera.zoom = 1; resize(); },
     playEntrance(immediate = false) {
-      if (!immediate) { camera.position.set(0, 5.9, 12); camera.lookAt(0, 5.55, -3); camera.zoom = 1.77; }
-      return flyCamera(roomPose(), immediate, 1400);
+      if (!immediate) { camera.position.set(16, 12, 19); camera.lookAt(0, 2.7, 0); camera.zoom = .7; }
+      return flyCamera({ position: benchPosition, quaternion: benchQuaternion, up: new THREE.Vector3(0, 1, 0), zoom: 1 }, immediate, 1200);
     },
     startHeight(direction) {
       heightDirection = Math.sign(direction); heightHoldTime = performance.now(); targetHeight = height;
@@ -553,11 +492,9 @@ export function createDesk(canvas, earth, onAction, onHover, onLost, onHeight = 
     },
     setHover(action) { focused = action; },
     clearHover() { hovered = null; focused = null; canvas.style.cursor = ''; onHover(null); },
-    setTerminal(text) { terminalMessage = text.replace(/[\r\n\t]/g, ' ').slice(0, 58); lastPaint = -1; },
-    setTheme(dark) {
-      ambient.intensity = dark ? 1.06 : 1.58; sun.intensity = dark ? 1.36 : 2.05;
-      room.setTheme(dark); renderer.render(scene, camera);
-    },
+    setLamp(on) { lampLight.intensity = on ? 13 : 0; bulbMaterial.color.set(on ? 0xffe6a7 : 0xcfcfc0); },
+    setTerminal(text) { terminalMessage = text.replace(/[\r\n\t]/g, ' ').slice(0, 58); },
+    setTheme(dark) { ambient.intensity = dark ? 1.2 : 2.4; sun.intensity = dark ? 1.6 : 3.2; floor.material.opacity = dark ? .28 : .12; renderer.render(scene, camera); },
     restore() { resize(); },
   };
 }

@@ -20,19 +20,14 @@ css/preferences.css         偏好控件和时钟样式
 js/home-bug.js              首页线框虫子、可恢复文字效果与信鸽捉虫
 css/home-bug.css            Bug/Fix 控件、文字效果和信鸽样式
 studio/index.html           交互式研究工作台（/studio/）
-css/studio*.css             工作台、研究展品与地球仪布局
+css/studio.css              工作台与地球仪布局
 js/studio.js                工作台弹窗、交互和动画控制
-js/studio-scene.js          Three.js 相机、物件交互和合成 ECG
-js/studio-room.js           书房、桌面、双侧屏和空间投影
-js/studio-furniture.js      书架与样本柜
-js/studio-sky.js            滨海湾夜景、鱼尾狮和月亮
-js/studio-section.js        模拟切片及其空间表达图
-js/studio-exhibits.js       研究展品交互
+js/studio-scene.js          原创 Three.js 桌面、地球仪和合成 ECG
 js/studio-entrance.js       多语言问候入场与书桌镜头
 js/studio-letter.js         折纸、火漆盖戳和信鸽送信动画
 js/studio-animation.js      可取消且支持减少动态效果的动画工具
 js/vendor/three/            本地 Three.js 0.180.0 与 MIT 许可证
-assets/studio/              工作台预览图与 Natural Earth 地图数据
+assets/studio/              Natural Earth 公共领域地图数据
 assets/bibtex/              可下载的 BibTeX 引用，每篇论文一个文件
 assets/img/                 照片、校徽、期刊标识
 assets/paper/               论文相关图片
@@ -57,9 +52,7 @@ python tools/serve_site.py --port 8000
 
 浏览器打开 <http://127.0.0.1:8000/>，按 `Ctrl+C` 停止。
 
-从首页折角或侧栏的 **Research Studio** 进入书房，也可直接打开 <http://127.0.0.1:8000/studio/>。在全景、书架、桌面、样本柜与窗景之间切换，点击物件或下方的按钮进行探索。左屏展示模拟病理切片，放大后可以拖动查看。切换到空间转录组时，视野保持不变。右屏展示虚构的病历时间线。电路板提供可调心率的合成 ECG 演示。
-
-地球仪支持拖动、缩放和城市切换。键盘可输入简单命令探索工作台。点开信封能写信、折信、盖戳和放飞信鸽，最后在邮件客户端确认发送到 `xidong03@163.com`。实现与素材来源见 [工作台维护说明](docs/studio-assets.md)。
+首页侧栏的 **Research Studio** 可进入研究工作台，也可以直接打开 <http://127.0.0.1:8000/studio/>。点击桌面上的电脑、示波器、地球仪、笔记本、键盘、信封或灯，或使用画面下方的按钮。地球仪支持拖动、缩放和城市切换；ECG 是可调心率的合成演示。键盘可输入简单命令探索工作台。信封可以填写信件、折好、展开修改，并通过邮件客户端给 `xidong03@163.com` 发信；页面不自动投递邮件。工作台的库与地图均在本地，无运行时外部请求。实现与素材来源见 [工作台维护说明](docs/studio-assets.md)。
 
 请通过 HTTP 预览。直接双击 HTML 会影响外部资源加载和引用文件读取。首页使用 Pure CSS、Google Fonts 和 MapMyVisitors 外部资源，需要网络；第三方资源不可用时，字体会回退到本地字体。
 
@@ -95,11 +88,6 @@ node --check js/preferences.js
 node --check js/home-bug.js
 node --check js/studio.js
 node --check js/studio-scene.js
-node --check js/studio-room.js
-node --check js/studio-sky.js
-node --check js/studio-section.js
-node --check js/studio-furniture.js
-node --check js/studio-exhibits.js
 node --check js/studio-entrance.js
 node --check js/studio-letter.js
 node --check js/studio-animation.js

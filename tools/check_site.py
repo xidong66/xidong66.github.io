@@ -25,9 +25,6 @@ class HomepageParser(HTMLParser):
         self.errors = []
         self.citation_count = 0
         self.translation_keys = []
-        self.actions = set()
-        self.viewpoints = set()
-        self.studio_preview = None
 
     def handle_decl(self, declaration):
         if declaration.lower() == 'doctype html':
@@ -36,11 +33,6 @@ class HomepageParser(HTMLParser):
     def handle_starttag(self, tag, attributes):
         attrs = dict(attributes)
         self.translation_keys.extend(attrs[key] for key in ('data-i18n', 'data-i18n-placeholder', 'data-i18n-aria-label') if key in attrs)
-        if tag == 'button':
-            if attrs.get('data-action'):
-                self.actions.add(attrs['data-action'])
-            if attrs.get('data-viewpoint'):
-                self.viewpoints.add(attrs['data-viewpoint'])
         self.counts[tag] += 1
         if tag == 'section' and 'section' in self.stack:
             self.errors.append('Homepage sections must be siblings')
@@ -52,8 +44,6 @@ class HomepageParser(HTMLParser):
             self.ids.add(attrs['id'])
         if tag == 'img' and 'alt' not in attrs:
             self.errors.append(f'Missing image alt text: {attrs.get("src")}')
-        if tag == 'img' and 'fallback-desk' in (attrs.get('class') or '').split():
-            self.studio_preview = attrs.get('src')
         if attrs.get('target') == '_blank' and 'noopener' not in attrs.get('rel', '').split():
             self.errors.append('New-window link is missing rel="noopener"')
         for key in ('href', 'src'):
@@ -101,7 +91,7 @@ def main():
     errors = []
     summaries = []
     catalog = ROOT / 'js/preferences.js'
-    translation_keys = set(re.findall(r"'([\w.-]+)'\s*:\s*\[", catalog.read_text(encoding='utf-8'))) if catalog.exists() else set()
+    translation_keys = set(re.findall(r"'([\w.]+)'\s*:\s*\[", catalog.read_text(encoding='utf-8'))) if catalog.exists() else set()
     for relative in ('index.html', 'studio/index.html', 'studio/globe/index.html', 'planner/index.html'):
         page = ROOT / relative
         if not page.is_file():
@@ -117,22 +107,6 @@ def main():
                 parser.errors.append(f'Expected one {tag}, found {parser.counts[tag]}')
         for reference in parser.references:
             check_reference(reference, page.parent, parser.errors, parser.ids)
-        if relative.startswith('studio/'):
-            # Object buttons also provide access when the 3D scene cannot load.
-            actions = {'library', 'spatial', 'pathology', 'projects', 'ehr', 'atlas',
-                       'archive', 'notes', 'keyboard', 'board', 'letter'}
-            views = {'room', 'shelves', 'desk', 'cabinet', 'bay'}
-            for action in sorted(actions - parser.actions):
-                parser.errors.append(f'Missing studio object button: {action}')
-            for view in sorted(views - parser.viewpoints):
-                parser.errors.append(f'Missing studio camera button: {view}')
-            if 'exhibit-dialog' not in parser.ids:
-                parser.errors.append('Missing shared exhibit dialog')
-            if not parser.studio_preview:
-                parser.errors.append('Missing studio fallback image')
-            # showHint() constructs these keys at runtime.
-            hints = actions | {'bay', 'desk-toggle', 'desk-up', 'desk-down'}
-            parser.translation_keys.extend(f'hint.{action}' for action in sorted(hints))
         for key in parser.translation_keys:
             if key not in translation_keys:
                 parser.errors.append(f'Missing translation: {key}')
@@ -147,20 +121,7 @@ def main():
                     check_reference(url, path.parent, parser.errors)
         errors.extend(f'{relative}: {error}' for error in parser.errors)
         summaries.append(f'{relative}: {len(parser.references)} references, {parser.citation_count} citations')
-    for module in (
-        'js/home-bug.js', 'js/studio.js', 'js/studio-scene.js', 'js/studio-room.js',
-        'js/studio-furniture.js', 'js/studio-sky.js', 'js/studio-section.js',
-        'js/studio-exhibits.js', 'js/studio-animation.js', 'js/studio-entrance.js',
-        'js/studio-letter.js', 'js/travel-data.js', 'js/travel-globe.js',
-        'js/vendor/three/three.module.js', 'js/vendor/three/three.core.js',
-        'js/planner.js', 'js/planner-config.js', 'js/planner-model.mjs',
-        'js/planner-auth.mjs', 'js/planner-days.mjs', 'js/planner-anniversaries.mjs',
-        'js/planner-ledger.mjs', 'js/planner-ledger-model.mjs',
-        'js/planner-habits.mjs', 'js/planner-habits-model.mjs',
-        'js/planner-weight.mjs', 'js/planner-weight-model.mjs',
-        'js/planner-bp.mjs', 'js/planner-bp-model.mjs',
-        'js/planner-projects.mjs', 'js/planner-projects-model.mjs',
-    ):
+    for module in ('js/home-bug.js', 'js/studio.js', 'js/studio-scene.js', 'js/studio-animation.js', 'js/studio-entrance.js', 'js/studio-letter.js', 'js/travel-data.js', 'js/travel-globe.js', 'js/vendor/three/three.module.js', 'js/planner.js', 'js/planner-config.js', 'js/planner-model.mjs', 'js/planner-auth.mjs', 'js/planner-days.mjs', 'js/planner-anniversaries.mjs', 'js/planner-ledger.mjs', 'js/planner-ledger-model.mjs', 'js/planner-habits.mjs', 'js/planner-habits-model.mjs', 'js/planner-weight.mjs', 'js/planner-weight-model.mjs', 'js/planner-bp.mjs', 'js/planner-bp-model.mjs', 'js/planner-projects.mjs', 'js/planner-projects-model.mjs'):
         path = ROOT / module
         if not path.is_file():
             errors.append(f'Missing module: {module}')
