@@ -232,7 +232,7 @@ export function createDesk(canvas, earth, onAction, onHover, onLost, onHeight = 
     return {group,action,center,origin:group.position.clone(),rotation:group.rotation.clone(),amount:0};
   });
   let azimuth=.48;
-  const viewUp = new T.Vector3(), flightPoint = new T.Vector3();
+  const viewUp = new T.Vector3(), viewRight = new T.Vector3(), flightPoint = new T.Vector3();
   // Keep the wings clear of the header, even after turning or raising the desk.
   function fitFlight(point) {
     const ceiling = camera.top * (isTall() ? .575 : .79) - .09;
@@ -240,6 +240,14 @@ export function createDesk(canvas, earth, onAction, onHover, onLost, onHeight = 
     flightPoint.y += lift;
     const over = flightPoint.dot(viewUp) - ceiling;
     if (over > 0) point.y -= over / viewUp.y;
+    // Keep the leftmost glide beside the headline across desktop aspect ratios.
+    if (!isTall()) {
+      const y = Math.min(ceiling, flightPoint.dot(viewUp)) / camera.top;
+      const avoid = smoothstep(y, -.09, .17) * (1 - smoothstep(y, .44, .69));
+      const margin = camera.right * lerp(-.91, -.385, avoid);
+      const shift = margin - flightPoint.dot(viewRight);
+      if (shift > 0) point.addScaledVector(viewRight, shift);
+    }
   }
   let spread=0, goal=0, opening=null, paper=0, release=false;
   const amounts={}, axis=new T.Vector3(), middle=new T.Vector3();
@@ -260,6 +268,7 @@ export function createDesk(canvas, earth, onAction, onHover, onLost, onHeight = 
     const rotation=cameraPose(benchPosition,target,new T.Vector3(0,1,0),1);
     benchQuaternion.copy(rotation.quaternion);
     viewUp.set(0,1,0).applyQuaternion(benchQuaternion);
+    viewRight.set(1,0,0).applyQuaternion(benchQuaternion);
     const offset = isTall() ? .43 + .56 * smoothstep(width/heightPx,.64,.87) : .08 + side * .245;
     benchPosition.add(new T.Vector3(left,offset,0).applyQuaternion(benchQuaternion));
   };
