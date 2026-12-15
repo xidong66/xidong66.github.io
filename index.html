@@ -20,7 +20,7 @@
   <link href="https://fonts.googleapis.com/css?family=Raleway:400,200,100,700,300,500,600,800&amp;display=swap" rel="stylesheet"/>
   <link href="https://fonts.googleapis.com/css?family=Libre+Baskerville:400,700,400italic&amp;display=swap" rel="stylesheet"/>
   <link href="css/redlounge.css" rel="stylesheet"/>
-  <link href="css/site.css?v=20261213-isbi-logo" rel="stylesheet"/>
+  <link href="css/site.css?v=20261215-studio-peek" rel="stylesheet"/>
   <link href="assets/img/favicon1.ico" rel="icon" type="image/x-icon"/>
   <script defer="" src="js/citations.js">
   </script>
@@ -179,6 +179,36 @@
        <h2 class="post-title" data-i18n="home.about" id="about-title">
         About
        </h2>
+       <a aria-label="Research Studio" class="studio-peek" data-i18n-aria-label="home.studio" href="studio/">
+        <span aria-hidden="true" class="peek-label">
+         <span data-i18n="home.studio">Research Studio</span>
+         <svg fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.7" viewBox="0 0 46 24">
+          <path d="M2 18Q20 26 43 4M32 5L43 3L40 14"/>
+         </svg>
+        </span>
+        <svg aria-hidden="true" class="peek-corner" viewBox="0 0 184 90">
+         <defs>
+          <clipPath id="peek-window">
+           <path d="M0 0H184V86Q92 39 0 0Z"/>
+          </clipPath>
+          <pattern height="9" id="peek-dots" patternUnits="userSpaceOnUse" width="9">
+           <circle cx="4" cy="4" fill="currentColor" opacity=".22" r=".7"/>
+          </pattern>
+          <linearGradient id="peek-paper" x1="55%" x2="43%" y1="38%" y2="94%">
+           <stop stop-color="var(--fold-edge)"/>
+           <stop offset=".32" stop-color="var(--fold-face)"/>
+           <stop offset="1" stop-color="var(--fold-tip)"/>
+          </linearGradient>
+         </defs>
+         <g clip-path="url(#peek-window)">
+          <path d="M0 0H184V86H0Z" fill="var(--fold-sky)"/>
+          <path d="M0 0H184V86H0Z" fill="url(#peek-dots)"/>
+          <image height="152" href="assets/studio/desk-preview.webp" width="171" x="42" y="-29"/>
+          <path class="peek-glint" d="M172 11l1.5 5.5L179 18l-5.5 1.5L172 25l-1.5-5.5L165 18l5.5-1.5ZM161 6l1 3 3 1-3 1-1 3-1-3-3-1 3-1Z"/>
+         </g>
+         <path class="peek-curl" d="M0 0Q92 39 184 86C145 72 111 65 79 71C70 45 40 18 0 0Z" fill="url(#peek-paper)"/>
+        </svg>
+       </a>
       </header>
       <img alt="Portrait of Xidong Wu" class="profile-photo" height="280" src="assets/img/xidong.jpg" width="280"/>
       <p data-i18n="home.bio">
