@@ -1,0 +1,86 @@
+.folio-dialog {
+  --ink-f: #21474c;
+  --red-f: #a64231;
+  width: min(1000px, 96vw, 145dvh);
+  max-width: none;
+  max-height: 98dvh;
+  background: none;
+  border: none;
+  padding: 50px 15px 36px;
+  color: var(--ink-f);
+  perspective: 1600px;
+  overflow-x: hidden;
+  font-family: Georgia, 'Kaiti SC', KaiTi, serif;
+}
+.folio-dialog::backdrop { background: #102529bb; backdrop-filter: blur(10px); }
+.folio-dialog button { color: inherit; }
+.folio-dialog :is(button, canvas):focus-visible { outline: 2px solid currentColor; outline-offset: -2px; }
+.folio-dialog .folio-close { color: #fffaf0; position: absolute; right: 8px; top: 0; width: 44px; height: 44px; font: 30px Georgia, serif; }
+.folio-book {
+  display: flex;
+  perspective: 1550px;
+  position: relative;
+  background: #285458;
+  padding: 8px;
+  border-radius: 9px;
+  box-shadow: inset 0 0 0 1px #98b1a999, 0 5px #1e4142, 2px 12px 25px #0c1f2775;
+  user-select: none;
+  touch-action: pan-y;
+}
+.folio-leaf {
+  width: 50%;
+  min-width: 0;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  padding: 4% 4% 6%;
+  background: linear-gradient(var(--edge), #6c55342f, transparent 8%),
+    radial-gradient(#79542c24 .6px, transparent .85px) center / 10px 10px, #fcf6e5;
+  box-shadow: inset 0 0 15px #9c824c1a, 0 1px #c2b997, 0 3px #efe6cd, 0 4px #b2a98d;
+  touch-action: pan-y;
+}
+.folio-left { --edge: to left; transform-origin: right center; border-radius: 3px 8px 8px 3px; }
+.folio-right { --edge: to right; transform-origin: left center; border-radius: 8px 3px 3px 8px; }
+.folio-leaf small { width: 100%; text-align: left; font: 11px/1.4 'Courier New', monospace; letter-spacing: .13em; text-transform: uppercase; border-bottom: 1px solid #3c66654d; padding: 0 0 10px; }
+.folio-right small { text-align: right; }
+.folio-left h2 { color: var(--ink-f); font: 400 clamp(26px, 3.4vw, 42px)/1.05 Georgia, 'Kaiti SC', KaiTi, serif; margin: 8% 0 0; letter-spacing: -.035em; }
+.folio-leaf canvas { width: 100%; height: auto; display: block; margin: auto 0; }
+.folio-left canvas { pointer-events: none; }
+.folio-right canvas { cursor: crosshair; touch-action: none; }
+.folio-leaf i { color: var(--red-f); font: italic clamp(15px, 1.7vw, 20px)/1.35 'Segoe Print', 'Kaiti SC', KaiTi, Georgia, serif; transform: rotate(-3deg); margin-top: 5%; }
+.folio-left i::after { content: ''; display: block; width: 65%; height: 5px; margin: 0 auto; border-top: 1px solid; border-radius: 50%; }
+.folio-right i { transform: rotate(1.8deg); }
+.folio-leaf p { margin: 0; color: var(--ink-f); font: 13px/1.5 'Courier New', monospace; }
+@media (min-width:691px) {
+  .folio-book[data-page="2"] p { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+}
+.folio-leaf span { position: absolute; bottom: 3.5%; font: 12px 'Courier New', monospace; }
+.folio-wire { position: absolute; inset: 7% auto 7% 50%; transform: translateX(-50%); pointer-events: none; display: flex; flex-direction: column; justify-content: space-around; }
+.folio-wire b { display: block; width: clamp(28px, 4vw, 44px); height: 7px; border-radius: 8px; background: linear-gradient(#604c34 0%, #f1ddae 32%, #c4a678 61%, #58422c); box-shadow: 0 3px 3px #51452d66; position: relative; }
+.folio-wire b::before, .folio-wire b::after { content:''; position: absolute; z-index: -1; width: 10px; height: 10px; background:#463f31; top: -1px; border-radius:50%; }
+.folio-wire b::before { left: -3px; }
+.folio-wire b::after { right: -3px; }
+.folio-book button { position: absolute; bottom: 8px; width: 60px; height: 60px; touch-action: none; }
+.folio-book .folio-next { right: 8px; }
+.folio-book .folio-prev { left: 8px; transform: scaleX(-1); }
+.folio-book button::after { content: ''; position: absolute; inset: 13px 0 0 13px; background: linear-gradient(135deg, #aa895c 0%, #fffbea 33%, #e6d5ad 49%, #967d59 50%, #e7dab9 52%, #fcf6e5); border-radius: 3px; transition: inset .22s; }
+.folio-book button:is(:hover, :focus-visible)::after { inset: 0; }
+@media (max-width:690px) {
+  .folio-dialog { width: min(100%, 460px); padding: 44px 10px 24px; }
+  .folio-book { flex-direction: column; padding: 6px; }
+  .folio-leaf { width: 100%; --edge: to right; border-radius: 0; padding: 6% 7% 12% 11%; }
+  .folio-left { padding-bottom: 0; }
+  .folio-right { box-shadow: none; padding-top: 3%; }
+  .folio-left canvas, .folio-left i, .folio-left span { display: none; }
+  .folio-left h2 { margin: 5% 0 0; }
+  .folio-right small { border: none; text-align: center; }
+  .folio-wire { left: 12px; }
+  .folio-wire b { width: 19px; height: 5px; }
+  .folio-wire b::before, .folio-wire b::after { width: 7px; height: 7px; }
+  .folio-leaf i { margin: 10px 0 5px; }
+  .folio-book button { width: 46px; height: 46px; bottom: 6px; }
+  .folio-book .folio-prev { left: 6px; }
+  .folio-book .folio-next { right: 6px; }
+}

@@ -20,10 +20,11 @@ css/preferences.css         偏好控件和时钟样式
 js/home-bug.js              首页线框虫子、可恢复文字效果与信鸽捉虫
 css/home-bug.css            Bug/Fix 控件、文字效果和信鸽样式
 studio/index.html           交互式研究工作台（/studio/）
-css/studio.css              工作台与地球仪布局
+css/studio.css              工作台弹窗与地球仪布局
+css/desk*.css               桌面、手记、拍立得与收音机样式
 js/studio.js                工作台弹窗、交互和动画控制
 js/studio-scene.js          原创 Three.js 桌面、地球仪和合成 ECG
-js/studio-entrance.js       多语言问候入场与书桌镜头
+js/desk-*.js                桌上物件、折纸蝴蝶、手记、拍立得与收音机
 js/studio-letter.js         折纸、火漆盖戳和信鸽送信动画
 js/studio-animation.js      可取消且支持减少动态效果的动画工具
 js/vendor/three/            本地 Three.js 0.180.0 与 MIT 许可证
@@ -52,7 +53,7 @@ python tools/serve_site.py --port 8000
 
 浏览器打开 <http://127.0.0.1:8000/>，按 `Ctrl+C` 停止。
 
-首页侧栏的 **Research Studio** 可进入研究工作台，也可以直接打开 <http://127.0.0.1:8000/studio/>。点击桌面上的电脑、示波器、地球仪、笔记本、键盘、信封或灯，或使用画面下方的按钮。地球仪支持拖动、缩放和城市切换；ECG 是可调心率的合成演示。键盘可输入简单命令探索工作台。信封可以填写信件、折好、展开修改，并通过邮件客户端给 `xidong03@163.com` 发信；页面不自动投递邮件。工作台的库与地图均在本地，无运行时外部请求。实现与素材来源见 [工作台维护说明](docs/studio-assets.md)。
+首页侧栏和右上角折页都能进入 [Research Studio](http://127.0.0.1:8000/studio/)。横拖旋转书桌，上拖展开九件物品，下拖收回。键盘方向键也可以操作，右上角的物品目录可直接打开各项功能。点绿植放飞折纸蝴蝶，点咖啡开始 25 分钟专注，点收音机调节模拟心率，翻开手记探索病理切片、空间转录组和模拟病历。拍立得与旅行地球仪共用相册。点击信封可写信、折纸、盖戳，最后由访客通过自己的邮件客户端发给 `xidong03@163.com`。实现与素材来源见 [工作台维护说明](docs/studio-assets.md)。
 
 请通过 HTTP 预览。直接双击 HTML 会影响外部资源加载和引用文件读取。首页使用 Pure CSS、Google Fonts 和 MapMyVisitors 外部资源，需要网络；第三方资源不可用时，字体会回退到本地字体。
 

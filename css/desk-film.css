@@ -1,0 +1,196 @@
+/* The tray clips each print at the mouth of the camera as it emerges. */
+dialog.film-dialog {
+  --film-ink: #1d3836;
+  --film-paper: #faf6ea;
+  --film-width: clamp(148px, min(69vw, 48dvh), 358px);
+  --blue: #ac3d20;
+  width: min(96vw, 600px);
+  max-width: 100vw;
+  max-height: 100dvh;
+  margin: auto;
+  padding: 14px 0 10px;
+  overflow: hidden auto;
+  background: transparent;
+  color: var(--film-paper);
+  border: none;
+  font: 14px/1.35 Arial, sans-serif;
+}
+.film-dialog::backdrop {
+  background: radial-gradient(ellipse at 50% 35%, #415650dc, #0d2425f2);
+  backdrop-filter: blur(12px);
+}
+.film-dialog button { color: inherit; padding: 0; touch-action: manipulation; }
+.film-dialog button:focus-visible { outline: 2px solid #ffc385; outline-offset: 3px; }
+.film-dialog .film-close {
+  position: absolute;
+  top: 10px;
+  right: 4px;
+  width: 40px;
+  height: 40px;
+  font: 26px/1 Arial, sans-serif;
+  z-index: 4;
+  border-radius: 50%;
+}
+.film-close:hover, .film-bar button:hover { background: #fff3; }
+.film-camera {
+  width: calc(var(--film-width) * 1.24);
+  height: calc(var(--film-width) * .385);
+  margin: auto;
+  position: relative;
+  z-index: 2;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 0 7% 3%;
+  color: var(--film-ink);
+  border-radius: 9% 9% 5% 5% / 25% 25% 13% 13%;
+  background: linear-gradient(165deg, #fffdf6, #e1dbc8 74%, #cec7b6);
+  box-shadow: inset 0 3px 1px #fff9, inset 0 -7px 3px #8f8878, 0 8px 0 #152322, 0 14px 22px #09161480;
+}
+.film-camera::before {
+  position: absolute;
+  content: "";
+  inset: auto 0 8% 0;
+  height: 1px;
+  background: #9c9788;
+}
+.film-brand {
+  font: italic 600 calc(var(--film-width) * .092)/1 Georgia, serif;
+  letter-spacing: -.05em;
+  transform: translateX(-8%);
+}
+.film-brand i {
+  display: block;
+  margin-top: 5px;
+  height: 5px;
+  background: linear-gradient(90deg, #d74f2e 25%, #ee9b50 25% 50%, #609888 50% 75%, #294e4e 75%);
+}
+.film-lens {
+  width: calc(var(--film-width) * .26);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  border: 2px solid #354742;
+  background: radial-gradient(circle at 35% 31%, #fff8 2%, transparent 9%),
+    radial-gradient(circle at 56% 55%, #101b20 16%, #385e5e 27%, #10211f 35%, transparent 37%),
+    repeating-radial-gradient(circle, #14221f 0 3px, #31423e 3px 5px);
+  box-shadow: 0 4px 4px #10241d66, 0 0 0 3px #c5beaa, inset 1px 2px 3px #dce5d565;
+}
+.film-camera .film-shutter {
+  position: relative;
+  width: calc(var(--film-width) * .14);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: radial-gradient(circle at 36% 24%, #ff9770, #ed5329 57%, #c93c19);
+  box-shadow: inset 0 1px 1px #ffd5ae, 0 3px 0 #992c13, 0 3px 0 4px #54473d, 0 3px 0 6px #bcb5a4;
+  transition: transform .16s, filter .16s;
+}
+.film-shutter::after { content: ""; position: absolute; inset: -12px; }
+.film-shutter:hover { filter: brightness(1.09); }
+.film-shutter:active { transform: translateY(3px) scale(.96); }
+.film-camera .film-shutter:focus-visible { outline-color: #b63c18; outline-offset: 8px; }
+.film-slot {
+  position: absolute;
+  bottom: -7px;
+  left: 6%;
+  width: 88%;
+  height: 11%;
+  border-radius: 14px;
+  background: #0c1516;
+  box-shadow: 0 -2px 1px #040808, 0 1px 1px #ffffff50;
+}
+.film-tray {
+  position: relative;
+  margin-top: 3px;
+  padding: calc(var(--film-width) * .06) 0 calc(var(--film-width) * .13);
+  overflow: hidden;
+}
+.film-stack {
+  width: var(--film-width);
+  margin: auto;
+  position: relative;
+  aspect-ratio: 88 / 107;
+}
+.film-print {
+  user-select: none;
+  position: absolute;
+  inset: 0;
+  display: grid;
+  grid-template-rows: auto 1fr;
+  padding: 5% 5% 0;
+  color: var(--film-ink);
+  background: linear-gradient(130deg, #fffdf6, #f8f2e5);
+  border-radius: 2px;
+  box-shadow: 0 2px 3px #0e201f60, 2px 11px 22px #0a16185c;
+  transform: rotate(-1.6deg);
+  transition: transform .34s cubic-bezier(.2,.8,.2,1);
+}
+.film-print:nth-last-child(2) { transform: translate(3%, 2%) rotate(5deg); }
+.film-print:nth-last-child(3) { transform: translate(-3%, 1%) rotate(-6deg); }
+.film-print.film-dragging { transition: none; }
+.film-dialog .film-photo {
+  position: relative;
+  display: grid;
+  place-items: center;
+  touch-action: pan-y;
+  cursor: grab;
+  width: 100%;
+  aspect-ratio: 1;
+  background: linear-gradient(145deg, #273733, #4a544a);
+  color: var(--film-paper);
+  overflow: hidden;
+}
+.film-photo:active { cursor: grabbing; }
+.film-photo img {
+  position: absolute;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  pointer-events: none;
+  opacity: 0;
+}
+.film-photo img.film-exposed { opacity: 1; }
+.film-photo::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  box-shadow: inset 0 1px 4px #28252060;
+  background: radial-gradient(transparent 62%, #46220e1c);
+}
+.film-place {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font: italic calc(var(--film-width) * .084)/1.15 Georgia, serif;
+  letter-spacing: -.025em;
+}
+.film-place svg { color: #b14627; }
+.film-dialog .film-place:hover { color: #ad3b1a; }
+.film-dialog .film-place:focus-visible { outline-color: #ad3b1a; outline-offset: -2px; }
+.film-bar {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(12px, 4vw, 34px);
+  text-align: center;
+}
+.film-bar button { width: 42px; height: 42px; border: 1px solid #ffffff54; border-radius: 50%; font-size: 19px; }
+.film-bar output { font: 12px/1.2 ui-monospace, monospace; }
+.film-bar p { font-size: 11px; color: #e2e0d3; margin: 5px 0 0; }
+@media (max-width: 500px) {
+  .film-dialog .film-close { top: 2px; right: 5px; }
+  dialog.film-dialog { padding-top: 44px; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .film-print.film-fresh { animation: film-eject .78s cubic-bezier(.25,.55,.3,1) both; }
+  .film-photo img.film-exposed { animation: film-develop 2.45s ease-out both; }
+}
+@keyframes film-eject {
+  from { transform: translateY(-110%); }
+  78% { transform: translateY(-3%); }
+  to { transform: rotate(-1.6deg); }
+}
+@keyframes film-develop {
+  0%, 12% { opacity: 0; filter: blur(5px) saturate(.12) sepia(.6); }
+  48% { opacity: .6; filter: blur(2px) saturate(.46) sepia(.27); }
+  to { opacity: 1; filter: none; }
+}

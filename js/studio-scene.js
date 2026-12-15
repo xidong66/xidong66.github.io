@@ -1,8 +1,9 @@
+import { buildMiniatures } from './desk-models.js';
+import { makeButterflies } from './desk-origami.js';
 import * as THREE from './vendor/three/three.module.js';
 
-const C = { ink: 0x3f5258, ivory: 0xd8d7c9, blue: 0x8eacb4, dark: 0x263e49, metal: 0xb0b8b4, paper: 0xebe5d4 };
+const C = { ink: 0x3f5258, ivory: 0xd8d7c9, dark: 0x263e49, paper: 0xebe5d4 };
 const outlines = new Map();
-const rad = THREE.MathUtils.degToRad;
 
 function material(color) { return new THREE.MeshStandardMaterial({ color, roughness: .78 }); }
 function outlined(geometry, color, parent, position = [0, 0, 0]) {
@@ -19,7 +20,7 @@ function outlined(geometry, color, parent, position = [0, 0, 0]) {
   return mesh;
 }
 function box(parent, size, position, color = C.ivory) { return outlined(new THREE.BoxGeometry(...size), color, parent, position); }
-function cylinder(parent, radius, height, position, color = C.metal) { return outlined(new THREE.CylinderGeometry(radius, radius, height, 24), color, parent, position); }
+function cylinder(parent, radius, height, position, color = 0xb0b8b4) { return outlined(new THREE.CylinderGeometry(radius, radius, height, 24), color, parent, position); }
 function rod(parent, start, end, radius = .04, color = C.ink) {
   const a = new THREE.Vector3(...start), b = new THREE.Vector3(...end);
   const mesh = cylinder(parent, radius, a.distanceTo(b), a.clone().add(b).multiplyScalar(.5).toArray(), color);
@@ -51,19 +52,19 @@ export function ecgValue(phase) {
 }
 
 export function drawSignal(ctx, width, height, time, rate = 72, detail = false) {
-  ctx.fillStyle = '#152e35'; ctx.fillRect(0, 0, width, height);
+  ctx.fillStyle = '#fff3d5'; ctx.fillRect(0, 0, width, height);
   ctx.lineWidth = 1;
   const step = detail ? 24 : 22;
   for (let x = 0; x < width; x += step) {
-    ctx.strokeStyle = x % (step * 5) === 0 ? '#345454' : '#244344';
+    ctx.strokeStyle = x % (step * 5) === 0 ? '#d5af89' : '#f1d8ac';
     ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, height); ctx.stroke();
   }
   for (let y = 0; y < height; y += step) {
-    ctx.strokeStyle = y % (step * 5) === 0 ? '#345454' : '#244344';
+    ctx.strokeStyle = y % (step * 5) === 0 ? '#d5af89' : '#f1d8ac';
     ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(width, y); ctx.stroke();
   }
-  ctx.strokeStyle = '#b9dbbd'; ctx.lineWidth = detail ? 2 : 2.6;
-  ctx.shadowColor = '#91c99c'; ctx.shadowBlur = 5; ctx.beginPath();
+  ctx.strokeStyle = '#173d40'; ctx.lineWidth = detail ? 2 : 2.6;
+   ctx.beginPath();
   for (let x = 0; x <= width; x += 1.5) {
     const value = ecgValue(x / width * 4.8 + time * rate / 60);
     const y = height * .63 - value * height * .44;
@@ -75,7 +76,7 @@ export function drawSignal(ctx, width, height, time, rate = 72, detail = false) 
 function earthDrawing() {
   const result = drawing(2048, 1024);
   const { ctx, canvas } = result;
-  ctx.fillStyle = '#e2e4d7'; ctx.fillRect(0, 0, canvas.width, canvas.height);
+  ctx.fillStyle = '#447d84'; ctx.fillRect(0, 0, canvas.width, canvas.height);
   ctx.strokeStyle = '#88967e44'; ctx.lineWidth = 1.2;
   for (let lon = -180; lon <= 180; lon += 30) {
     const x = (lon + 180) / 360 * canvas.width;
@@ -97,7 +98,7 @@ export async function loadEarth() {
     const { ctx } = map;
     ctx.strokeStyle = '#64725f88'; ctx.lineWidth = 1.25;
     for (const [index, feature] of data.features.entries()) {
-      ctx.fillStyle = ['#b9c7ac', '#c6d0b9', '#acbea2', '#ccd3be', '#b1c3b2'][index % 5];
+      ctx.fillStyle = ['#ffc989', '#eed29c', '#d6d4a6', '#ecd695', '#f3ddbc'][index % 5];
       const polygons = feature.geometry.type === 'Polygon' ? [feature.geometry.coordinates] : feature.geometry.coordinates;
       if (feature.geometry.type !== 'Polygon' && feature.geometry.type !== 'MultiPolygon') continue;
       for (const polygon of polygons) {
@@ -131,14 +132,15 @@ function rendererFor(canvas, shadows = false) {
   return renderer;
 }
 
-export function createDesk(canvas, earth, onAction, onHover, onLost, onHeight = () => {}, places = {}) {
+export function createDesk(canvas, earth, onAction, onHover, onLost, onHeight = () => {}, places = {}, onSpread = () => {}, onLayout = () => {}) {
+  const T=THREE;
   const renderer = rendererFor(canvas, true);
   const scene = new THREE.Scene();
   const camera = new THREE.OrthographicCamera(-7, 7, 5, -5, .1, 100);
   camera.position.set(11, 9, 13); camera.lookAt(0, 2.7, 0);
-  const ambient = new THREE.HemisphereLight(0xffffff, 0x87938d, 2.4); scene.add(ambient);
-  const sun = new THREE.DirectionalLight(0xfff8e7, 3.2);
-  sun.position.set(-5, 12, 7); sun.castShadow = true;
+  const ambient = new THREE.HemisphereLight(0xfff7e5, 0xb2bfc3, 2.26); scene.add(ambient);
+  const sun = new THREE.DirectionalLight(0xffedd4, 2.15);
+  sun.position.set(-6, 11, 4); sun.castShadow = true;
   sun.shadow.mapSize.set(1024, 1024);
   Object.assign(sun.shadow.camera, { left: -8, right: 8, top: 8, bottom: -8 });
   sun.shadow.bias = -.001; sun.shadow.normalBias = .035; scene.add(sun);
@@ -147,115 +149,19 @@ export function createDesk(canvas, earth, onAction, onHover, onLost, onHeight = 
   const desk = new THREE.Group(); scene.add(desk);
   const desktop = new THREE.Group(); desk.add(desktop);
   const columns = [], objects = [];
-  box(desktop, [8.5, .2, 4.25], [0, 2.75, 0], 0xd3d3c2);
-  box(desktop, [8.48, .045, 4.23], [0, 2.866, 0], 0xe6e1d0);
-  for (const x of [-3.2, 3.2]) {
-    columns.push(box(desk, [.28, 2.6, .32], [x, 1.35, -.3], C.metal));
-    box(desk, [.42, 1.2, .46], [x, .7, -.3], 0xc6ccc5);
-    box(desk, [.55, .15, 2.7], [x, .12, -.3], C.metal);
-    for (const z of [-1.5, .9]) box(desk, [.55, .07, .3], [x, .035, z], C.ink);
+  const items = new T.Group(); desktop.add(items);
+  function object(action,label,position) {
+    const group = new T.Group(); group.position.set(...position);
+    group.userData = { action,label }; group.name=action; items.add(group); objects.push(group); return group;
   }
-  box(desktop, [6.5, .22, .24], [0, 1.9, -.3], C.metal);
-
-  function object(action, label, position) {
-    const group = new THREE.Group(); group.position.set(...position);
-    group.userData = { action, label }; group.name = action; desktop.add(group); objects.push(group); return group;
-  }
-  const computer = object('projects', 'Computer / research projects', [-.75, 2.89, -1.05]);
-  cylinder(computer, .5, .1, [0, .05, .02], C.metal);
-  box(computer, [.45, .35, .4], [0, .23, -.15], C.ivory);
-  box(computer, [2.25, 1.75, 1.05], [0, 1.15, -.15], C.blue);
-  box(computer, [2.1, 1.63, .1], [0, 1.15, .42], 0xb8cac9);
-  box(computer, [1.83, 1.22, .04], [0, 1.22, .486], C.dark);
-  const terminal = drawing(640, 420);
-  const computerScreen = panel(computer, [1.72, 1.11], [0, 1.24, .511], terminal.texture);
-  for (let i = 0; i < 6; i++) box(computer, [.028, .15, .04], [-.66 + i * .065, .53, .49], C.ink);
-  cylinder(computer, .045, .035, [.81, .55, .51], C.blue).rotation.x = Math.PI / 2;
-  const keyboard = object('keyboard', 'Keyboard / research terminal', [-.6, 2.89, 1.35]);
-  box(keyboard, [2.1, .13, .8], [0, .09, 0], 0xb7beb8).rotation.x = .09;
-  for (let row = 0; row < 4; row++) {
-    for (let column = 0; column < 13; column++) {
-      box(keyboard, [.122, .065, .12], [-.9 + column * .148, .19, -.27 + row * .15], column < 2 && row === 0 ? C.blue : C.paper);
-    }
-  }
-  box(keyboard, [.77, .05, .13], [0, .2, .35], C.paper);
-  cable(desktop, [[.35, 2.92, 1.15], [.7, 2.94, .5], [.6, 2.94, -.6], [-.4, 2.96, -1.05]]);
-
-  const scope = object('signal', 'Oscilloscope / synthetic ECG', [1.4, 2.89, -.6]);
-  box(scope, [2.05, 1.23, 1.13], [0, .66, 0], C.ivory);
-  box(scope, [2.07, 1.13, .06], [0, .66, .596], 0xc2c8b9);
-  box(scope, [1.42, .91, .035], [-.22, .69, .637], C.dark);
-  const trace = drawing(512, 320);
-  panel(scope, [1.27, .77], [-.22, .72, .66], trace.texture);
-  for (const y of [.93, .58, .28]) {
-    const knob = cylinder(scope, .1, .07, [.79, y, .66], C.ink); knob.rotation.x = Math.PI / 2;
-    box(scope, [.023, .074, .02], [.79, y + .02, .7], C.paper);
-  }
-  for (const x of [-.7, .7]) box(scope, [.2, .06, .6], [x, .025, 0], C.ink);
-  rod(scope, [-.63, 1.31, 0], [-.63, 1.46, 0], .045);
-  rod(scope, [.63, 1.31, 0], [.63, 1.46, 0], .045);
-  rod(scope, [-.63, 1.46, 0], [.63, 1.46, 0], .05);
-  cable(desktop, [[2.1, 3.1, .07], [2.6, 2.94, .4], [2.5, 2.94, 1.3], [1.8, 2.96, 1.2]], 0x637f7a);
-
-  const notebook = object('notes', 'Notebook / research questions', [-3.1, 2.92, 1.1]);
-  notebook.rotation.y = -.22;
-  box(notebook, [1.17, .13, 1.6], [0, .065, 0], C.blue);
-  box(notebook, [1.1, .075, 1.5], [.03, .055, 0], C.paper);
-  const note = drawing(320, 440);
-  note.ctx.fillStyle = '#839fab'; note.ctx.fillRect(0, 0, 320, 440);
-  note.ctx.fillStyle = '#f1ebdb'; note.ctx.font = '18px monospace';
-  note.ctx.fillText('FIELD NOTES', 34, 70); note.ctx.fillRect(34, 92, 250, 2);
-  note.ctx.font = '32px Georgia'; note.ctx.fillText('Signals.', 34, 169); note.ctx.fillText('Images.', 34, 215); note.ctx.fillText('Ideas.', 34, 261);
-  note.ctx.font = '13px monospace'; note.ctx.fillText('XIDONG WU', 34, 384); note.texture.needsUpdate = true;
-  panel(notebook, [1.12, 1.54], [0, .135, 0], note.texture).rotation.x = -Math.PI / 2;
-  rod(notebook, [.8, .12, -.65], [.8, .12, .6], .034, C.ink);
-
-  const littleGlobe = object('atlas', 'Globe / connected places', [-3.35, 2.89, -.5]);
-  cylinder(littleGlobe, .38, .1, [0, .05, 0], C.metal);
-  rod(littleGlobe, [0, .1, 0], [0, .45, 0], .055, C.ink);
-  const globeMount = new THREE.Group(); globeMount.position.set(0, 1.08, 0); globeMount.rotation.z = rad(-23.4); littleGlobe.add(globeMount);
-  const smallEarth = new THREE.Mesh(new THREE.SphereGeometry(.65, 48, 32), new THREE.MeshStandardMaterial({ map: earth.texture, roughness: .85 }));
-  globeMount.add(smallEarth);
-  for (const place of Object.values(places)) {
-    const direction = new THREE.Vector3(Math.cos(rad(place.lon)) * Math.cos(rad(place.lat)), Math.sin(rad(place.lat)), -Math.sin(rad(place.lon)) * Math.cos(rad(place.lat)));
-    rod(smallEarth, direction.clone().multiplyScalar(.65).toArray(), direction.clone().multiplyScalar(.7).toArray(), .004, C.ink);
-    const pin = new THREE.Mesh(new THREE.SphereGeometry(.014, 8, 6), material(place.education ? 0x517984 : 0xb66150)); pin.position.copy(direction).multiplyScalar(.705); smallEarth.add(pin);
-  }
-  const meridian = new THREE.Mesh(new THREE.TorusGeometry(.73, .018, 8, 80, Math.PI), material(C.ink)); meridian.rotation.z = Math.PI / 2; globeMount.add(meridian);
-  rod(globeMount, [0, -.82, 0], [0, .82, 0], .025, C.ink);
-
-  const lamp = object('lamp', 'Lamp / switch the light', [3.2, 2.89, -1]);
-  cylinder(lamp, .38, .09, [0, .05, 0], C.ink);
-  rod(lamp, [0, .1, 0], [.05, 1.25, -.3], .06, C.ink);
-  rod(lamp, [.05, 1.25, -.3], [-.8, 2.15, -.15], .06, C.ink);
-  for (const pos of [[.05, 1.25, -.3], [-.8, 2.15, -.15]]) cylinder(lamp, .1, .16, pos, C.metal).rotation.x = Math.PI / 2;
-  const shade = outlined(new THREE.ConeGeometry(.44, .5, 32, 1, true), C.blue, lamp, [-.8, 1.93, -.15]);
-  shade.rotation.z = -.15;
-  const bulbMaterial = new THREE.MeshBasicMaterial({ color: 0xcfcfc0 });
-  const bulb = new THREE.Mesh(new THREE.SphereGeometry(.15, 16, 12), bulbMaterial); bulb.position.set(-.8, 1.76, -.15); lamp.add(bulb);
-  const lampLight = new THREE.PointLight(0xffcc80, 0, 5, 2); lampLight.position.copy(bulb.position); lamp.add(lampLight);
-
-  const pcb = object('board', 'Circuit board / embedded AI', [1.25, 2.92, .8]); pcb.rotation.y = -.12;
-  box(pcb, [1.35, .065, .85], [0, .035, 0], 0x6e9290);
-  box(pcb, [.48, .1, .45], [-.12, .115, 0], C.dark);
-  for (let i = 0; i < 9; i++) for (const z of [-.29, .29]) box(pcb, [.024, .02, .12], [-.32 + i * .052, .09, z], C.paper);
-  for (let i = 0; i < 5; i++) box(pcb, [.1, .14, .13], [.49, .11, -.28 + i * .14], C.metal);
-
-  const envelope = object('letter', 'Envelope / write a little letter', [2.9, 2.93, 1.3]);
-  envelope.rotation.y = -.15;
-  box(envelope, [1.45, .035, .93], [0, .025, 0], C.paper);
-  const stationery = drawing(600, 380);
-  const letterContext = stationery.ctx;
-  letterContext.fillStyle = '#eee4d2'; letterContext.fillRect(0, 0, 600, 380);
-  letterContext.strokeStyle = '#a58f78'; letterContext.lineWidth = 3;
-  letterContext.strokeRect(10, 10, 580, 360);
-  letterContext.beginPath(); letterContext.moveTo(10, 10); letterContext.lineTo(300, 245); letterContext.lineTo(590, 10); letterContext.stroke();
-  letterContext.beginPath(); letterContext.moveTo(10, 370); letterContext.lineTo(207, 178); letterContext.moveTo(590, 370); letterContext.lineTo(393, 178); letterContext.stroke();
-  letterContext.fillStyle = '#b96e4e'; letterContext.beginPath(); letterContext.arc(300, 238, 28, 0, Math.PI * 2); letterContext.fill();
-  letterContext.fillStyle = '#f7efdf'; letterContext.font = '23px Georgia'; letterContext.fillText('xw', 284, 246);
-  stationery.texture.needsUpdate = true;
-  panel(envelope, [1.43, .91], [0, .044, 0], stationery.texture).rotation.x = -Math.PI / 2;
-
+  const model = buildMiniatures(T, { desk, desktop, columns, object, earth, places, drawing, panel, rod, cable });
+  const { smallEarth,terminal,computerScreen,envelope } = model;
+  const butterflies = makeButterflies(T,items);
+  // The furniture folds independently of the objects when the desk opens.
+  const base = new T.Group(); desk.add(base);
+  for (const node of [...desk.children]) if (node !== desktop && node !== base) base.add(node);
+  const top = new T.Group(); desktop.add(top);
+  for (const node of [...desktop.children]) if (node !== items && node !== top) top.add(node);
   // The feet and outer sleeves remain on the floor; everything on the top moves together.
   let height = 75, targetHeight = 75, lift = 0, interactionAnimating = false;
   let heightDirection = 0, heightHoldTime = 0;
@@ -285,7 +191,7 @@ export function createDesk(canvas, earth, onAction, onHover, onLost, onHeight = 
   }
   updateHeightDisplay();
   function applyHeight() {
-    lift = (height - 75) * .032;
+    lift = (height - 75) * .026;
     desktop.position.y = lift;
     for (const column of columns) { column.scale.y = (2.6 + lift) / 2.6; column.position.y = 1.35 + lift / 2; }
     onHeight(height, targetHeight); updateHeightDisplay();
@@ -299,25 +205,162 @@ export function createDesk(canvas, earth, onAction, onHover, onLost, onHeight = 
     if (height === 75 || height === 115) heightDirection = 0;
     applyHeight();
   }
-  const profiles = { projects: [.08, 0, 0, -.025], signal: [.08, 0, 0, .025], atlas: [.09, 0, .09, 0],
-    notes: [.13, 0, .06, -.025], keyboard: [.09, -.045, .025, 0], letter: [.15, -.07, -.04, 0], lamp: [.04, 0, 0, .025], board: [.1, 0, -.04, 0] };
-  const reactions = objects.map(group => {
-    const edges = [], materials = [];
-    group.traverse(node => { if (node.isLineSegments) edges.push(node.material); if (node.isMesh && node.material.emissive) materials.push(node.material); });
-    return { group, position: group.position.clone(), rotation: group.rotation.clone(), amount: 0, edges, materials };
-  });
-
-  let terminalMessage = 'click to explore';
-  function updateTerminal(time) {
+  top.add(control);
+  let terminalMessage = '', lastMessage;
+  function updateTerminal() {
+    if (terminalMessage === lastMessage) return;
+    lastMessage = terminalMessage;
     const { ctx } = terminal;
-    ctx.fillStyle = '#213c48'; ctx.fillRect(0, 0, 640, 420);
-    ctx.fillStyle = '#a9c6bf'; ctx.font = '17px monospace'; ctx.fillText('XW / RESEARCH TERMINAL', 35, 48);
-    ctx.fillStyle = '#e0e9d4'; ctx.font = '38px monospace'; ctx.fillText('Hello, world.', 35, 132);
-    ctx.fillStyle = '#a9c6bf'; ctx.font = '21px monospace';
-    ['> BIOSIGNALS', '> MEDICAL IMAGING', '> OPEN QUESTIONS'].forEach((text, i) => ctx.fillText(text, 35, 208 + i * 47));
-    ctx.font = '15px monospace'; ctx.fillText(terminalMessage, 35, 382);
-    if (Math.floor(time * 1.4) % 2 === 0) ctx.fillRect(515, 367, 12, 18);
-    terminal.texture.needsUpdate = true;
+    const g=ctx.createRadialGradient(380,220,20,380,220,465);
+    g.addColorStop(0,'#2f5c53');g.addColorStop(1,'#112a2e');
+    ctx.fillStyle=g;ctx.fillRect(0,0,800,515);
+    ctx.fillStyle='#e6f6d0';ctx.font='italic 160px Georgia';ctx.fillText('hello',146,308);
+    ctx.fillStyle='#ffc77a';ctx.beginPath();ctx.arc(524,293,14,0,Math.PI*2);ctx.fill();
+    ctx.fillStyle='#bfe1cb';ctx.font='25px monospace';
+    ctx.fillText(terminalMessage||'XW  /  RESEARCH STUDIO',153,396,540);
+    ctx.fillStyle='#0419251c';for(let y=0;y<515;y+=5)ctx.fillRect(0,y,800,2);
+    terminal.texture.needsUpdate=true;
+  }
+  updateTerminal();
+
+  const {lerp, smoothstep, clamp, damp} = T.MathUtils;
+  const order = ['atlas','projects','signal','plant','notes','keyboard','photo','letter','coffee'];
+  const tilts = {notes:1.28, keyboard:1.12,letter:1.23,coffee:.36};
+  const reactions = order.map(action => {
+    const group=objects.find(m=>m.name===action);
+    const center=new T.Box3().setFromObject(group).getCenter(new T.Vector3()).sub(group.position);
+    return {group,action,center,origin:group.position.clone(),rotation:group.rotation.clone(),amount:0};
+  });
+  let azimuth=.48;
+  const viewUp = new T.Vector3(), flightPoint = new T.Vector3();
+  // Keep the wings clear of the header, even after turning or raising the desk.
+  function fitFlight(point) {
+    const ceiling = camera.top * (isTall() ? .575 : .79) - .09;
+    flightPoint.copy(point).sub(benchPosition);
+    flightPoint.y += lift;
+    const over = flightPoint.dot(viewUp) - ceiling;
+    if (over > 0) point.y -= over / viewUp.y;
+  }
+  let spread=0, goal=0, opening=null, paper=0, release=false;
+  const amounts={}, axis=new T.Vector3(), middle=new T.Vector3();
+  const target=new T.Vector3(0,2.65,0);
+  let width=1, heightPx=1;
+  const isTall=()=>width/heightPx<=1.1;
+  const sceneWidth=()=>isTall()
+    ? Math.max(10.43,(width/heightPx)*12.25)
+    : Math.max(14.4,(width/heightPx)*8.95);
+  const setOrigin=()=>{
+    const left = !isTall() ? -.077*sceneWidth() : 0;
+    // Shallower side views keep the far edge and the plant inside the frame.
+    // These are functions of azimuth only, never of the lift controls.
+    const side = Math.max(smoothstep(-Math.sin(azimuth), 0, .9), smoothstep(Math.sin(azimuth), .49, .96));
+    const pitch = .49 - side * .255;
+    target.set(0,2.74,0);
+    benchPosition.set(Math.sin(azimuth)*Math.cos(pitch), Math.sin(pitch), Math.cos(azimuth)*Math.cos(pitch)).multiplyScalar(19).add(target);
+    const rotation=cameraPose(benchPosition,target,new T.Vector3(0,1,0),1);
+    benchQuaternion.copy(rotation.quaternion);
+    viewUp.set(0,1,0).applyQuaternion(benchQuaternion);
+    const offset = isTall() ? .43 + .56 * smoothstep(width/heightPx,.64,.87) : .08 + side * .245;
+    benchPosition.add(new T.Vector3(left,offset,0).applyQuaternion(benchQuaternion));
+  };
+  // The same projected slots position the models, their captions and touch targets.
+  function layoutCollection(){
+    const tall=isTall(), cols=tall?3:5;
+    const fullWidth=sceneWidth(), fullHeight=fullWidth*heightPx/width;
+    const gap=Math.min(fullWidth*(tall?.294:.169),fullHeight*(tall?.246:.39));
+    const stride=gap*(width/heightPx<.65?1.32:tall?1.09:1.06);
+    const px=width/fullWidth;
+    for(const [i,r] of reactions.entries()){
+      const row=Math.floor(i/cols), count=Math.min(cols,order.length-row*cols);
+      const x=gap*(i%cols-(count-1)*.5);
+      const y=((tall?1:.5)-row)*stride+gap*.065;
+      r.slot={x,y,gap,stride};
+      onLayout(r.action,width/2+x*px,heightPx/2+(gap*.465-y)*px,gap*px);
+    }
+  }
+  function arrange(time,delta,reduced) {
+    // Entry starts edge-on, opens the slab, then sets each object upright.
+    let reveal=1;
+    if(opening) {
+      reveal=clamp((performance.now()-opening.start)/1680,0,1);
+      if(reveal===1 || reduced) { reveal=1;finishEntry(); }
+      else interactionAnimating=true;
+    }
+    if (!portalRect) {
+      if (spread !== goal) {
+        const gap=goal-spread;
+        spread = reduced || Math.abs(gap)<.001 ? goal : damp(spread,goal,7.6,delta);
+        interactionAnimating=true;
+      }
+      if(paper!==Number(release)){
+        paper=reduced?Number(release):clamp(paper+(release?1:-1)*delta/3.85,0,1);
+        interactionAnimating=true;
+      }
+      const liftOff = 1-smoothstep(reveal,0,.73);
+      camera.position.copy(benchPosition);
+      camera.quaternion.copy(benchQuaternion);
+      camera.zoom = 1-.19*liftOff;
+      if (liftOff) {
+        const turn=new T.Quaternion().setFromAxisAngle(new T.Vector3(0,1,0),liftOff*.59);
+        camera.position.sub(target).applyQuaternion(turn).add(target);
+        camera.quaternion.premultiply(turn);
+      }
+      camera.updateProjectionMatrix();
+    }
+    const tuck = smoothstep(spread,.04,.89);
+    base.scale.y=Math.max(.0001,(1-tuck)*smoothstep(reveal,0,.39));
+    base.visible = top.visible = tuck<.999;
+    top.scale.x=1-smoothstep(tuck,.28,1);
+    base.scale.x=top.scale.x;
+    top.position.y=-(2.89+lift)*tuck-2.34*(1-smoothstep(reveal,0,.39));
+    // Fold the worktop about its own centre rather than the world origin.
+    const folded=(1-smoothstep(reveal,.01,.47))*.5;
+    top.rotation.x=folded;
+    top.position.z=-Math.sin(folded)*2.8;
+    top.scale.z=1-tuck*.99;
+    floor.visible=spread<.9;
+    floor.material.opacity=(1-tuck)*.045;
+    const screenSize = Math.min(1.15,reactions[0].slot.gap/2.86);
+    const facing=benchQuaternion;
+    for(const [i,r] of reactions.entries()) {
+      const { group,action,origin,rotation,center }=r;
+      const active = !portalRect && (hovered===group || focused===action);
+      r.amount = reduced ? 0 : damp(r.amount,active?1:0,14,delta);
+      if(Math.abs(r.amount-Number(active))<.001)r.amount=Number(active);
+      else if(!reduced)interactionAnimating=true;
+      const hover=amounts[action]=r.amount;
+      const f=smoothstep(spread,(i%4)*.027,.81+i*.019);
+      const start=.235+i*.047;
+      const enter=smoothstep(reveal,start,start+.346);
+      const arc=Math.sin(enter*Math.PI);
+      const size = screenSize*({coffee:1.34,photo:1.34,letter:1.2,plant:.91,signal:1.1}[action]||1);
+      group.scale.setScalar(lerp(1,size,f)*Math.max(.001,enter)*(1+.04*hover));
+      group.visible=enter>.001;
+      group.rotation.copy(rotation);
+      group.rotation.x+=arc*.81;
+      group.rotation.y+=.1*hover*(i%2?1:-1);
+      group.position.copy(origin);
+      group.position.y += .49*arc;
+      if (f>0) {
+        const {x,y}=r.slot;
+        const face=facing.clone().multiply(new T.Quaternion().setFromEuler(new T.Euler(
+          tilts[action]||.16,i%2?.18:-.17,(i%3-1)*.075)));
+        group.quaternion.slerp(face,f);
+        middle.copy(center).multiplyScalar(size).applyQuaternion(face);
+        axis.set(x,y,-17).applyQuaternion(facing).add(benchPosition).sub(middle);
+        axis.y-=lift;
+        group.position.lerp(axis,f);
+        group.position.y+=Math.sin(f*Math.PI)*(.9+i%3*.33);
+      }
+      group.position.y+=hover*(action==='plant'?.035:.17);
+    }
+    butterflies(paper*(1-tuck), fitFlight);
+    model.update(amounts,time,tuck);
+    if(!reduced && (amounts.coffee || amounts.keyboard || amounts.signal || amounts.plant)) interactionAnimating=true;
+    updateTerminal();
+  }
+  function finishEntry() {
+    const entry=opening;opening=null;entry?.resolve(true);
   }
   const raycaster = new THREE.Raycaster(), pointer = new THREE.Vector2();
   const surfaces = [];
@@ -327,12 +370,20 @@ export function createDesk(canvas, earth, onAction, onHover, onLost, onHeight = 
   desk.traverse(node => { if (node.isMesh) surfaces.push(node); });
   let hovered = null, focused = null;
   function pick(event) {
-    if (portalRect) return null;
+    if (portalRect || opening || !width || !heightPx) return null;
     const rect = canvas.getBoundingClientRect();
     pointer.set((event.clientX - rect.left) / rect.width * 2 - 1, -(event.clientY - rect.top) / rect.height * 2 + 1);
+    if (spread > .93) {
+      const x=pointer.x*camera.right, y=pointer.y*camera.top;
+      return reactions.find(({slot:s})=>Math.abs(x-s.x)<s.gap*.49 &&
+        Math.abs(y-s.y+s.gap*.095)<s.stride*.495)?.group || null;
+    }
     raycaster.setFromCamera(pointer, camera);
     scene.updateMatrixWorld(true);
-    const hits = raycaster.intersectObjects(surfaces, false);
+    const hits = raycaster.intersectObjects(surfaces, false).filter(({object})=>{
+      for(let p=object;p;p=p.parent)if(!p.visible)return false;
+      return true;
+    });
     if (!hits.length) return null;
     let object = hits[0].object;
     while (object && !object.userData.action) object = object.parent;
@@ -375,59 +426,92 @@ export function createDesk(canvas, earth, onAction, onHover, onLost, onHeight = 
     return { x: rect.left + (corners[0].x + 1) * rect.width / 2, y: rect.top + (1 - corners[1].y) * rect.height / 2,
       width: (corners[1].x - corners[0].x) * rect.width / 2, height: (corners[1].y - corners[0].y) * rect.height / 2 };
   }
-  const isHeightArrow = group => ['desk-up', 'desk-down'].includes(group?.userData.action);
-  function cancelPress() {
-    const heldHeight = isHeightArrow(pressed?.[2]);
-    pressed = null;
-    if (heldHeight) onAction('desk-stop');
+  // Horizontal movement rotates the model. An upward pull fans out its contents.
+  const expand = value => {
+    goal=clamp(value,0,1);
+    onSpread(goal);
+    onHover(null);
+  };
+  const isHeightArrow = group => ['desk-up','desk-down'].includes(group?.userData.action);
+  function cancelPress(){
+    if(isHeightArrow(pressed?.hit))onAction('desk-stop');
+    if(pressed?.axis==='y') expand(goal>.5?1:0);
+    pressed=null;
   }
-  canvas.addEventListener('pointermove', event => {
-    if (event.pointerType === 'touch') return;
-    focused = null;
-    hovered = isHeightArrow(pressed?.[2]) ? pressed[2] : pick(event); canvas.style.cursor = hovered ? 'pointer' : '';
-    onHover(hovered?.userData.label, event, hovered?.userData.action);
+  canvas.addEventListener('pointermove', event=>{
+    if(portalRect)return;
+    focused=null;
+    if(pressed){
+      if(pressed.id!==event.pointerId||isHeightArrow(pressed.hit))return;
+      const dx=event.clientX-pressed.x,dy=event.clientY-pressed.y;
+      if(!pressed.axis&&Math.hypot(dx,dy)>6)pressed.axis=Math.abs(dx)>Math.abs(dy)?'x':'y';
+      if(!pressed.axis)return;
+      hovered=null;canvas.style.cursor='grabbing';
+      if(pressed.axis==='y')expand(pressed.initial-dy/Math.min(285,heightPx*.32));
+      else if(!goal){azimuth=pressed.angle-dx*5/width;setOrigin();}
+      onHover(null);return;
+    }
+    if(event.pointerType==='touch')return;
+    hovered=pick(event);
+    canvas.style.cursor=hovered?'pointer':'grab';
+    onHover(hovered?.userData.label,event,hovered?.userData.action);
   });
-  canvas.addEventListener('pointerleave', () => { hovered = null; canvas.style.cursor = ''; onHover(null); });
-  canvas.addEventListener('pointercancel', () => { cancelPress(); hovered = null; canvas.style.cursor = ''; onHover(null); });
-  canvas.addEventListener('lostpointercapture', cancelPress);
-  window.addEventListener('blur', cancelPress);
-  canvas.addEventListener('pointerdown', event => {
-    if (event.button !== 0 || !event.isPrimary) return;
-    pressed = [event.clientX, event.clientY, pick(event)];
-    if (isHeightArrow(pressed[2])) {
-      event.preventDefault(); canvas.setPointerCapture(event.pointerId);
-      onAction(pressed[2].userData.action);
-    }
+  canvas.addEventListener('pointerleave',()=>{hovered=null;onHover(null);});
+  canvas.addEventListener('pointercancel',cancelPress);
+  canvas.addEventListener('lostpointercapture',cancelPress);
+  window.addEventListener('blur',cancelPress);
+  canvas.addEventListener('pointerdown',event=>{
+    if(event.button!==0||!event.isPrimary||portalRect)return;
+    finishEntry();
+    const hit=pick(event);
+    onHover(null);
+    pressed={id:event.pointerId,hit,x:event.clientX,y:event.clientY,angle:azimuth,initial:goal};
+    canvas.setPointerCapture(event.pointerId);
+    if(isHeightArrow(hit))onAction(hit.userData.action);
   });
-  canvas.addEventListener('pointerup', event => {
-    if (isHeightArrow(pressed?.[2])) {
-      cancelPress();
-      if (canvas.hasPointerCapture(event.pointerId)) canvas.releasePointerCapture(event.pointerId);
-      return;
-    }
-    if (pressed && Math.hypot(event.clientX - pressed[0], event.clientY - pressed[1]) < 10 && pressed[2] === pick(event)) {
-      const action = pressed[2]?.userData.action;
-      if (action) onAction(action);
-    }
-    pressed = null;
+  canvas.addEventListener('pointerup',event=>{
+    if(!pressed||pressed.id!==event.pointerId)return;
+    const selected=pressed;
+    cancelPress();
+    canvas.style.cursor='grab';
+    if(!selected.axis&&!isHeightArrow(selected.hit)&&selected.hit&&
+      (selected.hit===pick(event)||event.pointerType==='touch'))onAction(selected.hit.userData.action);
+  });
+  canvas.addEventListener('dblclick',event=>{
+    if(!pick(event)&&!portalRect){azimuth=.48;setOrigin();expand(0);}
+  });
+  canvas.addEventListener('keydown',event=>{
+    if(event.key==='ArrowLeft'||event.key==='ArrowRight'){
+      azimuth+=event.key==='ArrowLeft'?.21:-.21;setOrigin();onHover(null);
+    }else if(event.key==='ArrowUp'||event.key==='ArrowDown')expand(event.key==='ArrowUp'?1:0);
+    else if(event.key==='Home'){azimuth=.48;setOrigin();expand(0);}
+    else return;
+    event.preventDefault();
   });
   function resize() {
-    const width = canvas.clientWidth, height = canvas.clientHeight;
+    width=canvas.clientWidth; heightPx=canvas.clientHeight;
+    const height=heightPx;
+    if(!width||!height)return;
+    layoutCollection();
     renderer.setSize(width, height, false);
     const aspect = width / height;
     // Fit the full height range once per viewport. Height changes never move or zoom the camera.
-    const horizontalSpan = Math.max(aspect < 1.2 ? 13.1 : 19, aspect * 8.9);
+    const horizontalSpan = sceneWidth();
     camera.left = -horizontalSpan / 2; camera.right = horizontalSpan / 2;
     camera.top = horizontalSpan / aspect / 2; camera.bottom = -camera.top;
     camera.updateProjectionMatrix();
+    if(!portalRect){
+      setOrigin();camera.position.copy(benchPosition);camera.quaternion.copy(benchQuaternion);
+      onHover(null);
+    }
     if (portalRect && cameraFocus && !cameraFlight) camera.zoom = framingZoom(...({ projects: [2.7, 2.15], atlas: [2.25, 2.35], letter: [3.2, 3] }[cameraFocus]));
     camera.updateProjectionMatrix();
-    renderer.render(scene, camera);
+    if(portalRect) renderer.render(scene,camera);
   }
   new ResizeObserver(resize).observe(canvas); resize();
   canvas.addEventListener('webglcontextlost', event => { event.preventDefault(); onLost(); });
   return {
-    render(time, rate, delta = 1 / 30, reduced = false) {
+    render(time, delta = 1 / 30, reduced = false) {
       interactionAnimating = false;
       advanceCamera();
       advanceHeightHold();
@@ -436,34 +520,32 @@ export function createDesk(canvas, earth, onAction, onHover, onLost, onHeight = 
         height = reduced || Math.abs(difference) <= delta * 25 ? targetHeight : height + Math.sign(difference) * delta * 25;
         applyHeight();
       }
-      for (const reaction of reactions) {
-        const active = hovered === reaction.group || focused === reaction.group.userData.action;
-        const target = active ? 1 : 0;
-        reaction.amount = reduced ? target : THREE.MathUtils.damp(reaction.amount, target, 16, delta);
-        if (Math.abs(reaction.amount - target) < .001) reaction.amount = target;
-        else interactionAnimating = true;
-        const amount = reduced ? 0 : reaction.amount, profile = profiles[reaction.group.userData.action];
-        reaction.group.position.y = reaction.position.y + profile[0] * amount;
-        reaction.group.rotation.set(reaction.rotation.x + profile[1] * amount, reaction.rotation.y + profile[2] * amount, reaction.rotation.z + profile[3] * amount);
-        for (const edge of reaction.edges) { edge.opacity = .4 + reaction.amount * .48; edge.color.set(active ? 0x527f90 : C.ink); }
-        for (const material of reaction.materials) { material.emissive.set(0x416d80); material.emissiveIntensity = reaction.amount * .14; }
-      }
-      smallEarth.rotation.y = -1.8 + time * .07;
-      updateTerminal(time); drawSignal(trace.ctx, 512, 320, time, rate); trace.texture.needsUpdate = true;
+      arrange(time,delta,reduced);
       renderer.render(scene, camera);
     },
     get height() { return height; },
+    objectOrigin(action) {
+      const item=reactions.find(r=>r.action===action);
+      if(!item) return null;
+      scene.updateMatrixWorld(true);
+      const p=item.group.localToWorld(item.center.clone()).project(camera);
+      return { x:p.x*width/2, y:-p.y*heightPx/2 };
+    },
     getGlobeBounds() {
       scene.updateMatrixWorld(true);
       const point = smallEarth.getWorldPosition(new THREE.Vector3()).project(camera), rect = canvas.getBoundingClientRect();
-      const radius = .65 * camera.zoom / (camera.right - camera.left) * rect.width;
+      const radius = .735 * camera.zoom / (camera.right - camera.left) * rect.width;
       return { x: rect.left + (point.x + 1) * rect.width / 2, y: rect.top + (1 - point.y) * rect.height / 2, size: radius * 2 };
     },
     get targetHeight() { return targetHeight; },
     get isAnimating() { return Boolean(cameraFlight || heightDirection) || height !== targetHeight || interactionAnimating; },
-    get isCameraAnimating() { return Boolean(cameraFlight); },
+    get isCameraAnimating() { return Boolean(cameraFlight || opening); },
     getScreenRect: screenRect,
-    beginPortal() { const rect = canvas.getBoundingClientRect(); portalRect = { left: rect.left, top: rect.top, width: rect.width, height: rect.height, span: camera.right - camera.left }; },
+    beginPortal() {
+      finishEntry();
+      reactions.forEach(r=>r.amount=0);
+      arrange(0,0,true);
+      const rect = canvas.getBoundingClientRect(); portalRect = { left: rect.left, top: rect.top, width: rect.width, height: rect.height, span: camera.right - camera.left }; },
     matchPortal() { resize(); homeView = homePose(); return flyCamera(homeView, true); },
     focusObject(action, immediate = false) {
       cameraFocus = action; scene.updateMatrixWorld(true);
@@ -471,13 +553,23 @@ export function createDesk(canvas, earth, onAction, onHover, onLost, onHeight = 
       if (action === 'projects') { target = computerScreen.getWorldPosition(new THREE.Vector3()); position = target.clone().add(new THREE.Vector3(0, 0, 13)); }
       else if (action === 'atlas') { target = smallEarth.getWorldPosition(new THREE.Vector3()); position = target.clone().add(new THREE.Vector3(0, .45, 13)); }
       else { target = envelope.getWorldPosition(new THREE.Vector3()); position = target.clone().add(new THREE.Vector3(0, 12, .02)); up.set(0, 0, -1); }
+      // In the collection view each piece has a different orientation.
+      if(spread>.001 && action!=='atlas'){
+        const model=action==='projects'?computerScreen:envelope;
+        const q=model.getWorldQuaternion(new THREE.Quaternion());
+        const forward=action==='projects'?new THREE.Vector3(0,0,1):new THREE.Vector3(0,1,0);
+        position=target.clone().addScaledVector(forward.applyQuaternion(q),13);
+        if(action==='letter')up.set(0,0,-1);
+        up.applyQuaternion(q);
+      }
       return flyCamera(cameraPose(position, target, up, framingZoom(...({ projects: [2.7, 2.15], atlas: [2.25, 2.35], letter: [3.2, 3] }[action]))), immediate);
     },
     returnToBench(immediate = false) { cameraFocus = null; return flyCamera(homeView || { position: benchPosition, quaternion: benchQuaternion, up: new THREE.Vector3(0, 1, 0), zoom: 1 }, immediate, 850); },
     endPortal() { cameraFocus = null; portalRect = null; homeView = null; cameraFlight?.resolve(false); cameraFlight = null; camera.position.copy(benchPosition); camera.quaternion.copy(benchQuaternion); camera.up.set(0, 1, 0); camera.zoom = 1; resize(); },
-    playEntrance(immediate = false) {
-      if (!immediate) { camera.position.set(16, 12, 19); camera.lookAt(0, 2.7, 0); camera.zoom = .7; }
-      return flyCamera({ position: benchPosition, quaternion: benchQuaternion, up: new THREE.Vector3(0, 1, 0), zoom: 1 }, immediate, 1200);
+    playEntrance(immediate=false) {
+      finishEntry();
+      if(immediate)return Promise.resolve(true);
+      return new Promise(resolve=>{opening={start:performance.now(),resolve};});
     },
     startHeight(direction) {
       heightDirection = Math.sign(direction); heightHoldTime = performance.now(); targetHeight = height;
@@ -492,9 +584,11 @@ export function createDesk(canvas, earth, onAction, onHover, onLost, onHeight = 
     },
     setHover(action) { focused = action; },
     clearHover() { hovered = null; focused = null; canvas.style.cursor = ''; onHover(null); },
-    setLamp(on) { lampLight.intensity = on ? 13 : 0; bulbMaterial.color.set(on ? 0xffe6a7 : 0xcfcfc0); },
+    resetView() { azimuth=.48; setOrigin(); release=false; expand(0); },
+    setSpread(value) {finishEntry();expand(value);},
+    togglePaper() {release=!release; if (goal) expand(0); return release;},
     setTerminal(text) { terminalMessage = text.replace(/[\r\n\t]/g, ' ').slice(0, 58); },
-    setTheme(dark) { ambient.intensity = dark ? 1.2 : 2.4; sun.intensity = dark ? 1.6 : 3.2; floor.material.opacity = dark ? .28 : .12; renderer.render(scene, camera); },
+    setTheme(dark) { ambient.intensity = dark ? 1.36 : 2.26; sun.intensity = dark ? 1.82 : 2.15; floor.material.opacity = dark ? .18 : .10; },
     restore() { resize(); },
   };
 }

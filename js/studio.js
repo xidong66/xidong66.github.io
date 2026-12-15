@@ -1,5 +1,7 @@
 import { travelPlaces } from './travel-data.js';
-import { createStudioEntrance } from './studio-entrance.js';
+import { initFolio } from './desk-folio.js';
+import { initRadio } from './desk-radio.js';
+import { initFilm } from './desk-film.js';
 import { createLetterComposer } from './studio-letter.js';
 
 const $ = selector => document.querySelector(selector);
@@ -25,7 +27,7 @@ const directAtlas = document.documentElement.dataset.atlasPage === 'true';
 const photoDialog = $('#photo-dialog');
 let galleryPlace = null, photoIndex = 0, atlasOrigin = null, closingAtlas = false;
 let desk, atlas, graphics, earth, deskLost = false, atlasLost = false;
-let paused = motionQuery.matches, lampOn = false, frozen = false;
+let paused = motionQuery.matches, frozen = motionQuery.matches;
 let elapsed = 0, signalTime = 0, lastTime = 0, frameId = 0, selectedPlace = 'singapore';
 let heightHoldSource = null;
 const returnFocus = new WeakMap();
@@ -33,8 +35,77 @@ const dialogs = [...document.querySelectorAll('dialog')];
 let viewToken = 0, portalPanel = null, viewBusy = false;
 let returningFromAtlas = false;
 try { returningFromAtlas = sessionStorage.getItem('xw.studioReturn') === '1'; sessionStorage.removeItem('xw.studioReturn'); } catch { /* Navigation works without storage. */ }
-const entrance = createStudioEntrance({ dialog: $('#studio-entrance'), motion: motionQuery,
-  skip: directAtlas || location.hash === '#atlas' || returningFromAtlas, requestFrame, translate: t });
+const menu = $('.index-menu'), pull = $('#spread');
+const root = document.documentElement;
+const still = () => paused;
+const captions = new Map();
+for (const button of menu.querySelectorAll('[data-action]')) {
+  const label = button.querySelector('span').cloneNode(true);
+  captions.set(button.dataset.action, label);
+  $('.collection-labels').append(label);
+}
+function positionLabel(action, x, y, width) {
+  Object.assign(captions.get(action).style, { left:x+'px', top:y+'px', width:width+'px' });
+}
+let paperOut=false, focusEnd=0, focusInterval;
+initFolio($('#notes-dialog'));
+initRadio(signalDialog);
+initFilm($('#photoRoll-dialog'), async id=>{
+  $('#photoRoll-dialog').close();
+  await openDialog('atlas', $('#desk-canvas'));
+  if (atlasDialog.open) syncPlace(id,false,true);
+});
+function spreadLabel(value){
+  const open=value>.5;
+  root.classList.toggle('is-open',open);
+  pull.setAttribute('aria-pressed',String(open));
+  const label=pull.querySelector('span');
+  label.dataset.i18n=open?'bench.pack':'bench.spread';
+  label.textContent=t(label.dataset.i18n,open?'Back to the desk':'Unfold the desk');
+}
+function toggleSpread(){
+  desk?.clearHover();
+  desk?.setSpread(Number(!root.classList.contains('is-open')));
+  requestFrame();
+}
+pull.addEventListener('click',toggleSpread);
+$('#reset-view').addEventListener('click',()=>{
+  paperOut=false;desk?.resetView();menu.open=false;root.classList.remove('has-moved');requestFrame();
+});
+document.addEventListener('pointerdown',e=>{
+  if(!menu.contains(e.target)) menu.open=false;
+});
+document.addEventListener('keydown',event=>{
+  if(event.key!=='Escape'||dialogs.some(d=>d.open)||viewBusy)return;
+  if(menu.open){menu.open=false;menu.querySelector('summary').focus();}
+  else if(root.classList.contains('is-open'))toggleSpread();
+  else if(paperOut)action('plant');
+  else desk?.resetView();
+  requestFrame();
+});
+$('#desk-canvas').addEventListener('pointerdown',()=>root.classList.add('has-moved'));
+menu.addEventListener('toggle',()=>{ if(!menu.open){ desk?.setHover(null); requestFrame(); } });
+function tickFocus(){
+  const left=Math.max(0,Math.ceil((focusEnd-Date.now())/1000));
+  $('#pomodoro').value=[Math.floor(left/60),left%60].map(v=>String(v).padStart(2,'0')).join(':');
+  if (!left) {
+    clearInterval(focusInterval);
+    const title=$('.focus-time span'); title.dataset.i18n='bench.done';title.textContent=t('bench.done','Time for a break');
+  }
+}
+function toggleFocus(){
+  clearInterval(focusInterval);
+  focusEnd=focusEnd?0:Date.now()+25*60*1000;
+  root.classList.toggle('timing',Boolean(focusEnd));
+  $('.focus-time').hidden=!focusEnd;
+  if(focusEnd){
+    desk?.setSpread(0);
+    const title=$('.focus-time span'); title.dataset.i18n='bench.focusing';title.textContent=t('bench.focusing','In focus');
+    tickFocus();focusInterval=setInterval(tickFocus,1000);
+  }
+  requestFrame();
+}
+$('#end-timer').addEventListener('click',toggleFocus);
 
 function alignMonitor() {
   if (portalPanel !== 'projects' || !desk || deskLost) return;
@@ -44,7 +115,7 @@ function alignMonitor() {
 async function returnCamera() {
   if (!portalPanel) return;
   const ticket = ++viewToken; viewBusy = true; portalPanel = null;
-  $('#view-transition').hidden = true; const flight = desk?.returnToBench(motionQuery.matches || deskLost); requestFrame();
+  $('#view-transition').hidden = true; const flight = desk?.returnToBench(still() || deskLost); requestFrame();
   await flight; if (ticket !== viewToken) return;
   scene.classList.remove('is-cinematic'); document.documentElement.classList.remove('studio-focus');
   $('#monitor-content').removeAttribute('style');
@@ -62,8 +133,14 @@ function motionLabel() {
   $('#motion-toggle').setAttribute('aria-pressed', String(paused));
 }
 motionLabel();
-motionQuery.addEventListener('change', event => { paused = event.matches; motionLabel(); requestFrame(); });
-$('#motion-toggle').addEventListener('click', () => { paused = !paused; motionLabel(); requestFrame(); });
+motionQuery.addEventListener('change', event => {
+  paused = frozen = event.matches;
+  motionLabel(); signalLabel(); requestFrame();
+});
+$('#motion-toggle').addEventListener('click', () => {
+  paused = frozen = !paused;
+  motionLabel(); signalLabel(); requestFrame();
+});
 
 function heightLabel(height = desk?.height ?? 75, target = desk?.targetHeight ?? 75) {
   $('#desk-height-output').value = height.toFixed(1);
@@ -194,7 +271,7 @@ function showPinHint(id, event) {
   tooltip.style.top = `${Math.max(8, event.clientY - rect.top - 36)}px`;
 }
 async function animateAtlas(reverse = false) {
-  if (motionQuery.matches) return;
+  if (still()) return;
   const canvas = $('#atlas-canvas'), rect = canvas.getBoundingClientRect();
   const origin = atlasOrigin || { x: rect.left + rect.width / 2, y: rect.top + rect.height * .47, size: rect.width * .48 };
   const small = { transform: `translate(${origin.x - rect.left - rect.width / 2}px, ${origin.y - rect.top - rect.height * .47}px) scale(${Math.min(1, origin.size / (rect.width * .6))})`, opacity: .15 };
@@ -230,8 +307,8 @@ async function openDialog(id, source) {
   const dialog = $(`#${id}-dialog`);
   if (!dialog || dialog.open || viewBusy) return;
   stopDeskHeight();
-  entrance.skip();
-  returnFocus.set(dialog, source || document.activeElement);
+  desk?.playEntrance(true);
+  returnFocus.set(dialog, source && menu.contains(source) ? menu.querySelector('summary') : source || $('#desk-canvas'));
   // Only one panel is open at a time, preserving the native dialog focus trap.
   dialogs.forEach(item => { if (item.open) item.close(); });
   if (['projects', 'atlas', 'letter'].includes(id) && desk && !deskLost && !directAtlas) {
@@ -239,16 +316,23 @@ async function openDialog(id, source) {
     desk.clearHover(); desk.beginPortal(); scene.classList.add('is-cinematic'); document.documentElement.classList.add('studio-focus');
     document.documentElement.dataset.view = `moving-${id}`; desk.matchPortal();
     $('#view-transition-label').textContent = t(`entrance.${id}`, 'Moving closer…'); $('#view-transition').hidden = false;
-    const flight = desk.focusObject(id, motionQuery.matches); requestFrame(); await flight;
+    const flight = desk.focusObject(id, still()); requestFrame(); await flight;
     if (ticket !== viewToken) return;
     $('#view-transition').hidden = true; viewBusy = false; document.documentElement.dataset.view = id;
     if (id === 'projects') alignMonitor();
   }
   if (id === 'atlas') { atlasOrigin = directAtlas ? null : desk?.getGlobeBounds(); atlasDialog.dataset.entered = 'false'; }
   dialog.showModal();
+  if (source === $('#desk-canvas') && !deskLost && !still() && ['photoRoll', 'notes', 'signal', 'keyboard'].includes(id)) {
+    const pos = desk?.objectOrigin(id === 'photoRoll' ? 'photo' : id);
+    if (pos) dialog.animate([
+      { transform: `translate(${pos.x}px, ${pos.y}px) scale(.19) rotate(${pos.x < 0 ? -8 : 8}deg)`, opacity: .45 },
+      { transform: 'translate(0,0) scale(1) rotate(0)', opacity: 1 }
+    ], { duration: 490, easing: 'cubic-bezier(.21,.8,.22,1)' });
+  }
   if (id === 'letter') {
     const paper = $('#letter-form');
-    if (!motionQuery.matches && !paper.hidden) paper.animate([{ opacity: 0, transform: 'perspective(1000px) rotateX(32deg) scale(.62) translateY(90px)' }, { opacity: 1, transform: 'perspective(1000px) rotateX(0) scale(1) translateY(0)' }], { duration: 900, easing: 'cubic-bezier(.22,.8,.25,1)' });
+    if (!still() && !paper.hidden) paper.animate([{ opacity: 0, transform: 'perspective(1000px) rotateX(32deg) scale(.62) translateY(90px)' }, { opacity: 1, transform: 'perspective(1000px) rotateX(0) scale(1) translateY(0)' }], { duration: 900, easing: 'cubic-bezier(.22,.8,.25,1)' });
   }
   desk?.clearHover();
   hint.hidden = true;
@@ -260,15 +344,17 @@ async function openDialog(id, source) {
 }
 
 function action(name, source) {
+  menu.open=false;
+  desk?.clearHover();
   if (name === 'desk-up' || name === 'desk-down') startDeskHeight(name === 'desk-up' ? 1 : -1, 'mesh');
   else if (name === 'desk-stop') stopDeskHeight('mesh');
   else if (name === 'desk-toggle') adjustDeskHeight(name);
-  else if (name === 'lamp') {
-    lampOn = !lampOn; desk?.setLamp(lampOn);
-    const button = $('[data-action="lamp"]'); button.setAttribute('aria-pressed', String(lampOn));
-    showStatus(lampOn ? 'status.lampOn' : 'status.lampOff');
+  else if (name === 'coffee') toggleFocus();
+  else if (name === 'plant') {
+    paperOut=desk?.togglePaper() || false;
+    root.classList.add('has-moved');
     requestFrame();
-  } else openDialog(name === 'board' ? 'projects' : name, source || $(`[data-action="${name}"]`));
+  } else openDialog(name === 'photo' ? 'photoRoll' : name, source || $('#desk-canvas'));
 }
 document.querySelectorAll('[data-action]').forEach(button => button.addEventListener('click', () => action(button.dataset.action, button)));
 document.querySelectorAll('.object-controls [data-action]').forEach(button => {
@@ -290,7 +376,7 @@ dialogs.forEach(dialog => {
       document.title = `${t('studio.documentTitle', 'Research Workbench')} · Xidong Wu`;
     }
     if (portalPanel === dialog.id.replace('-dialog', '')) returnCamera().then(() => returnFocus.get(dialog)?.focus({ preventScroll: true }));
-    if (dialog === photoDialog || !dialogs.some(item => item.open)) returnFocus.get(dialog)?.focus({ preventScroll: true });
+    else if (dialog === photoDialog || !dialogs.some(item => item.open)) returnFocus.get(dialog)?.focus({ preventScroll: true });
     lastTime = 0; requestFrame();
   });
   dialog.addEventListener('click', event => {
@@ -312,7 +398,7 @@ $('#heart-rate').addEventListener('input', event => { $('#rate-output').value = 
 $('#signal-toggle').addEventListener('click', () => {
   frozen = !frozen;
   signalLabel();
-  $('#signal-toggle').setAttribute('aria-pressed', String(frozen)); requestFrame();
+  requestFrame();
 });
 
 $('#terminal-form').addEventListener('submit', event => {
@@ -343,6 +429,8 @@ function showHint(label, event, action) {
   hint.hidden = !label;
   if (!label) return;
   hint.dataset.objectAction = action || '';
+  if(action==='plant' && paperOut) action='gather';
+  if(action==='coffee' && focusEnd) action='stop';
   hint.textContent = action ? t(`hint.${action}`, label) : label;
   const rect = scene.getBoundingClientRect();
   hint.style.left = `${Math.max(8, Math.min(event.clientX - rect.left + 16, rect.width - hint.offsetWidth - 8))}px`;
@@ -359,15 +447,16 @@ function requestFrame() { if (!frameId && !document.hidden) frameId = requestAni
 function frame(now) {
   frameId = 0;
   if (document.hidden) { lastTime = 0; return; }
-  // Thirty frames per second is enough for the quiet desk and saves GPU work.
+  // Only schedule the next frame while an interaction is in progress.
   const delta = lastTime ? Math.min((now - lastTime) / 1000, .1) : 0;
-  if (lastTime && delta < 1 / 30) { requestFrame(); return; }
+  if (lastTime && delta < 1 / 65) { requestFrame(); return; }
   lastTime = now;
-  if (!paused) { elapsed += delta; if (!frozen) signalTime += delta; }
-  if (atlasDialog.open && atlas && !atlasLost) atlas.render(motionQuery.matches);
-  else if (desk && !deskLost && (desk.isCameraAnimating || portalPanel === 'projects' || !dialogs.some(dialog => dialog.open))) { desk.render(elapsed, Number($('#heart-rate').value), delta, motionQuery.matches); alignMonitor(); }
+  if (!paused) elapsed += delta;
+  if (signalDialog.open && !frozen) signalTime += delta;
+  if (atlasDialog.open && atlas && !atlasLost) atlas.render(still());
+  else if (desk && !deskLost && (desk.isCameraAnimating || portalPanel === 'projects' || !dialogs.some(dialog => dialog.open))) { desk.render(elapsed, delta, still()); alignMonitor(); }
   paintSignal();
-  if ((atlasDialog.open && atlas && !atlasLost) || (desk && !deskLost && (desk.isCameraAnimating || portalPanel === 'projects' || (!dialogs.some(dialog => dialog.open) && (desk.isAnimating || !paused)))) || (!paused && graphics && signalDialog.open && !frozen)) requestFrame();
+  if ((atlasDialog.open && atlas && !atlasLost) || (desk && !deskLost && (desk.isCameraAnimating || (!dialogs.some(dialog => dialog.open) && desk.isAnimating))) || (graphics && signalDialog.open && !frozen)) requestFrame();
 }
 document.addEventListener('visibilitychange', () => {
   stopDeskHeight();
@@ -375,8 +464,17 @@ document.addEventListener('visibilitychange', () => {
   lastTime = 0; requestFrame();
 });
 window.addEventListener('resize', requestFrame);
-function showStatus(key) { status.dataset.message = key; status.textContent = t(key, status.textContent); }
-function signalLabel() { $('#signal-toggle').textContent = frozen ? t('studio.resumeTrace', 'Resume trace') : t('studio.freeze', 'Freeze trace'); }
+function showStatus(key) {
+  const fallback = key === 'status.unavailable' || key === 'status.lost';
+  scene.classList.toggle('is-flat', fallback);
+  if (fallback) spreadLabel(0);
+  status.dataset.message = key;
+  status.textContent = t(key, status.textContent);
+}
+function signalLabel() {
+  $('#signal-toggle').setAttribute('aria-pressed', String(frozen));
+  $('#signal-toggle').textContent = frozen ? t('studio.resumeTrace', 'Resume trace') : t('studio.freeze', 'Freeze trace');
+}
 function letterInstruction() {
   letterComposer.refresh();
 }
@@ -408,31 +506,37 @@ window.addEventListener('popstate', () => {
 
 async function start() {
   try {
-    graphics = await import('./studio-scene.js');
+    graphics = await import('./studio-scene.js?v=paper-01');
     earth = await graphics.loadEarth();
     desk = graphics.createDesk($('#desk-canvas'), earth, action, showHint, () => {
-      deskLost = true; scene.classList.remove('ready');
+      deskLost = true; pull.hidden=true; scene.classList.remove('ready');
       stopDeskHeight();
       $('#desk-height-controls').hidden = true;
       showStatus('status.lost');
-      entrance.skip();
+      desk?.playEntrance(true);
       const pendingPanel = viewBusy && portalPanel;
       if (portalPanel) returnCamera().then(() => { if (pendingPanel) openDialog(pendingPanel); });
       else desk?.endPortal();
-    }, heightLabel, places);
+    }, heightLabel, places, spreadLabel, positionLabel);
     $('#desk-canvas').addEventListener('webglcontextrestored', () => {
-      deskLost = false; scene.classList.add('ready'); $('#desk-height-controls').hidden = false; desk.restore(); showStatus('status.restored'); requestFrame();
+      deskLost = false; pull.hidden=false; scene.classList.add('ready'); $('#desk-height-controls').hidden = false; desk.restore(); desk.setSpread(0); showStatus('status.restored'); requestFrame();
     });
     scene.classList.add('ready');
     $('#desk-height-controls').hidden = false; heightLabel();
     showStatus(earth.available ? 'status.ready' : 'status.mapless');
-    desk.setLamp(lampOn); desk.setTheme(window.SitePreferences?.theme === 'dark'); requestFrame();
-    await entrance.play(desk);
+    desk.setTheme(window.SitePreferences?.theme === 'dark'); requestFrame();
+    pull.hidden = false;
+    const folded=directAtlas || location.hash==='#atlas' || returningFromAtlas || still() || dialogs.some(d=>d.open);
+    const entry=desk.playEntrance(folded);requestFrame();
+    await entry;root.dataset.entrance='complete';
     if (atlasDialog.open) initAtlas();
   } catch (error) {
     console.warn('Using the illustrated workbench.', error.message);
     showStatus('status.unavailable');
-    entrance.play(null);
+    menu.open=!directAtlas;
+    $('[data-action="plant"]').hidden=true;
+    $('#reset-view').hidden=true;
+    root.dataset.entrance='complete';
     if (atlasDialog.open) initAtlas();
   }
 }
